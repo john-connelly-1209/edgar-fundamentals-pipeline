@@ -15,6 +15,7 @@ from dotenv import dotenv_values
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _KEYS = {"SEC_USER_AGENT", "DATA_DIR", "ANTHROPIC_API_KEY"}
+DEFAULT_ENV_FILES = (".env", "myenv.env")
 
 
 class ConfigError(RuntimeError):
@@ -55,8 +56,13 @@ def validate_user_agent(value: str | None) -> str:
     return ua
 
 
-def load_settings(env_file: str | Path | None = ".env") -> Settings:
-    """Load settings from `env_file` (if it exists), overridden by real env vars."""
+def load_settings(env_file: str | Path | None = None) -> Settings:
+    """Load settings from `env_file` (if it exists), overridden by real env vars.
+
+    With no `env_file`, the first existing file in DEFAULT_ENV_FILES is used.
+    """
+    if env_file is None:
+        env_file = next((p for p in DEFAULT_ENV_FILES if Path(p).is_file()), None)
     values: dict[str, str | None] = {}
     if env_file is not None and Path(env_file).is_file():
         values.update(dotenv_values(env_file))

@@ -36,6 +36,14 @@ def test_data_dir_defaults(tmp_path):
     assert load_settings(env).data_dir == Path("data")
 
 
+def test_default_env_file_lookup(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "myenv.env").write_text('SEC_USER_AGENT="My Env me@example.com"\n')
+    assert load_settings().sec_user_agent == "My Env me@example.com"
+    (tmp_path / ".env").write_text('SEC_USER_AGENT="Dot Env dot@example.com"\n')
+    assert load_settings().sec_user_agent == "Dot Env dot@example.com"
+
+
 def test_missing_user_agent_raises(tmp_path):
     env = write_env(tmp_path, "DATA_DIR=data\n")
     with pytest.raises(ConfigError, match="SEC_USER_AGENT is not set"):

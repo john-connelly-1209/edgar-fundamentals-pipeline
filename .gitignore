@@ -1,5 +1,5 @@
-# Secrets
-.env
+# Secrets (any *.env file; .env.example is still tracked)
+*.env
 
 # Data: raw cache, parquet tables, exports
 data/
@@ -17,3 +17,6 @@ dist/
 .ruff_cache/
 .coverage
 htmlcov/
+
+# Office lock files
+~$*

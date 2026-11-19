@@ -42,7 +42,8 @@ check passed
 
 ## Decisions needing human input
 1. Task runner on Windows: keep `python scripts/check.py` as the portable entry point, or install `make` (e.g. `winget install ezwinports.make`)? **Recommended:** keep the script; installing make is optional.
-2. Create your real `.env` from `.env.example` with your name and email before Stage 1. The live integration tests need it.
+2. Git: the repo is initialized on `main` and all Stage 0 files are staged, but **not committed**. No git `user.name`/`user.email` is configured on this machine. Set them (e.g. `git config --global user.name "..."` and `user.email`), then I'll commit `stage 00: project scaffolding` and tag `stage-00`.
+3. Create your real `.env` from `.env.example` with your name and email before Stage 1. The live integration tests need it.
 
 ## Proposed next step
 Build Stage 1 (EDGAR access layer: rate-limited, cached, User-Agent-enforcing client). STOP — waiting for approval.
