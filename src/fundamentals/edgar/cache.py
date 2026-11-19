@@ -7,6 +7,8 @@ Layout under `<data_dir>/raw/`:
 Policy (configurable via CachePolicy):
 - JSON (submissions, companyfacts) and index files: always cached.
 - Bulk ZIPs: always cached (streamed to disk).
+- Filing metadata pages (e.g. the rendered XBRL cover page R1.htm): small and
+  immutable once filed, so always cached.
 - Full filing documents: cached only if the filing date is inside a rolling
   window (default 4 years); `prune()` evicts documents that fall out of it.
 
@@ -29,6 +31,7 @@ class Kind(StrEnum):
     INDEX = "index"
     BULK = "bulk"
     DOCUMENT = "documents"
+    FILING_META = "filing_meta"
 
 
 @dataclass(frozen=True)
@@ -37,6 +40,7 @@ class CachePolicy:
     cache_json: bool = True
     cache_index: bool = True
     cache_bulk: bool = True
+    cache_filing_meta: bool = True
 
     def should_cache(
         self, kind: Kind, filed_date: date | None = None, today: date | None = None
@@ -47,6 +51,8 @@ class CachePolicy:
             return self.cache_index
         if kind is Kind.BULK:
             return self.cache_bulk
+        if kind is Kind.FILING_META:
+            return self.cache_filing_meta
         if self.document_window_years is None:
             return True
         if filed_date is None:

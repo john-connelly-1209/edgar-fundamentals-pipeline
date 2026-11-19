@@ -1,0 +1,51 @@
+ticker,cik,as_of,category,notes
+AAPL,320193,,large_cap,52/53-week FYE Sep
+MSFT,789019,,large_cap,FYE Jun
+NVDA,1045810,,large_cap,52/53-week FYE Jan
+GOOGL,1652044,,large_cap,dual class (GOOGL/GOOG)
+ORCL,1341439,,large_cap,FYE May
+CSCO,858877,,large_cap,52/53-week FYE Jul
+AMZN,1018724,,large_cap,
+CAT,18230,,large_cap,
+HON,773840,,large_cap,
+UNP,100885,,large_cap,
+DE,315189,,large_cap,52/53-week FYE ~Oct/Nov
+LMT,936468,,large_cap,
+WMT,104169,,large_cap,FYE Jan
+PG,80424,,large_cap,FYE Jun
+KO,21344,,large_cap,
+NKE,320187,,large_cap,FYE May
+MCD,63908,,large_cap,
+COST,909832,,large_cap,52/53-week FYE ~Aug/Sep
+JNJ,200406,,large_cap,
+PFE,78003,,large_cap,
+MRK,310158,,large_cap,
+ABT,1800,,large_cap,
+COP,1163165,,large_cap,
+CVX,93410,,large_cap,
+SLB,87347,,large_cap,"Curacao-domiciled, files 10-K"
+SHAK,1620533,,small_mid_cap,
+DORM,868780,,small_mid_cap,
+BOOT,1610250,,small_mid_cap,
+YETI,1670592,,small_mid_cap,
+CVCO,278166,,small_mid_cap,
+MBUU,1590976,,small_mid_cap,
+HELE,916789,,small_mid_cap,"FYE Feb; Bermuda-domiciled, files 10-K"
+SMPL,1702744,,small_mid_cap,FYE Aug
+UCTT,1275014,,small_mid_cap,
+ALRM,1459200,,small_mid_cap,
+CRUS,772406,,small_mid_cap,FYE Mar
+LNN,836157,,small_mid_cap,
+PRLB,1443669,,small_mid_cap,
+LWAY,814586,,small_mid_cap,micro cap
+MTRX,866273,,small_mid_cap,
+GE,40545,,restatement_divestiture,GE HealthCare (2023) and GE Vernova (2024) spin-offs; recast history
+KHC,1637459,,restatement_divestiture,restated 2016-2018 in 2018 10-K (filed 2019)
+PLUG,1093691,,restatement_divestiture,restated 2018-2020 (10-K/A 2021)
+GVA,861459,,restatement_divestiture,restated 2017-2019 (2019 10-K filed 2021)
+MMM,66740,,restatement_divestiture,Solventum spin-off (2024)
+TWTR,1418091,2020-06-30,delisted_acquired,acquired Oct 2022
+ATVI,718877,2020-06-30,delisted_acquired,acquired by Microsoft Oct 2023
+TIF,98246,2020-06-30,delisted_acquired,acquired by LVMH Jan 2021
+XLNX,743988,2020-06-30,delisted_acquired,acquired by AMD Feb 2022
+BBBY,886158,2020-06-30,delisted_acquired,Chapter 11 Apr 2023

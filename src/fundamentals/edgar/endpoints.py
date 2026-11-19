@@ -6,6 +6,7 @@ from datetime import date
 
 DATA_SEC = "https://data.sec.gov"
 ARCHIVES = "https://www.sec.gov/Archives/edgar"
+COMPANY_TICKERS_EXCHANGE = "https://www.sec.gov/files/company_tickers_exchange.json"
 
 BULK_ARCHIVES = {
     "companyfacts": f"{ARCHIVES}/daily-index/bulkdata/companyfacts.zip",
@@ -23,6 +24,18 @@ def normalize_cik(cik: int | str) -> str:
 
 def submissions_url(cik: int | str) -> str:
     return f"{DATA_SEC}/submissions/CIK{normalize_cik(cik)}.json"
+
+
+def submissions_page_url(name: str) -> str:
+    """Older-filings page listed in a submissions file's `filings.files` (e.g. CIK...-001.json)."""
+    if not (name.startswith("CIK") and name.endswith(".json")) or "/" in name:
+        raise ValueError(f"not a submissions page name: {name!r}")
+    return f"{DATA_SEC}/submissions/{name}"
+
+
+def filing_file_url(cik: int | str, accession: str, filename: str) -> str:
+    """A file inside a filing's folder, e.g. the rendered XBRL cover page R1.htm."""
+    return f"{ARCHIVES}/data/{int(normalize_cik(cik))}/{accession.replace('-', '')}/{filename}"
 
 
 def companyfacts_url(cik: int | str) -> str:
