@@ -1,0 +1,667 @@
+# EDGAR Fundamentals Pipeline (working name)
+
+As-reported, source-traceable, **point-in-time** financial statement data for US public companies, built entirely from SEC EDGAR filings. Two products from one dataset:
+
+1. **Current view** — clean 3-statement historicals delivered as model-ready `.xlsx` scaffolds for analysts.
+2. **Point-in-time view** — every value with its filing timestamp and full restatement history, delivered as Parquet / API for quants, researchers, and AI/ML teams.
+
+---
+
+## Table of contents
+
+1. [Instructions for Claude Code (read first)](#1-instructions-for-claude-code-read-first)
+2. [Design principles](#2-design-principles)
+3. [Architecture](#3-architecture)
+4. [Data model](#4-data-model)
+5. [Repository layout](#5-repository-layout)
+6. [Tech stack](#6-tech-stack)
+7. [Stages](#7-stages)
+8. [Out of scope / future phases](#8-out-of-scope--future-phases)
+9. [Glossary](#9-glossary)
+
+---
+
+## 1. Instructions for Claude Code (read first)
+
+This project is built in **sequential stages**. You work on **one stage at a time**.
+
+### The stage protocol
+
+For every stage:
+
+1. **Read** the stage's Goal, Tasks, and Exit criteria in full before writing code.
+2. **Build** only what the stage asks for. Do not start work belonging to a later stage.
+3. **Validate** by running every check listed under the stage's *Validation* section. Run the full test suite (`pytest`), not just new tests.
+4. **Report** using the [stage report template](#stage-report-template) below. Save it to `reports/stage_XX.md` and print it in the conversation.
+5. **STOP.** Do not begin the next stage. Wait for the human to reply with an explicit approval such as `approved, proceed to stage N`.
+
+If an exit criterion is not met, **still stop and report**. Do not loop indefinitely trying to hit a threshold, and do not lower a threshold yourself. Explain what failed, why you think it failed, and propose options.
+
+### Hard rules (apply in every stage)
+
+- **Never fabricate a financial number.** Every value in the dataset must trace to an SEC filing (accession number + XBRL fact or document location). If a value cannot be sourced, it is missing, not estimated.
+- **Never use licensed data** (Bloomberg, Capital IQ, FactSet, Daloopa, FMP, etc.) as an input, a "correction," or a test oracle. Ground truth comes only from filings, transcribed by a human.
+- **Never overwrite or delete a row in the fact store.** It is append-only. Corrections are new rows.
+- **Respect SEC fair access:** max 10 requests/second total across all processes, declared `User-Agent` with name + contact email on every request. Prefer bulk ZIPs over per-company calls for large pulls.
+- **Do not modify a completed stage's code or outputs** without saying so explicitly in the report under "Changes to earlier stages," with the reason.
+- **Deterministic code first.** Use an LLM only where a stage explicitly calls for one. Every LLM decision must be logged, cached, and attributable.
+- **Secrets** (API keys, the SEC contact email) live in `.env`, never in code or commits.
+- **Commit at the end of each stage** with message `stage XX: <summary>`. Tag it `stage-XX`.
+
+### Stage report template
+
+```markdown
+# Stage XX Report — <stage name>
+
+## Status
+PASS | PARTIAL | FAIL
+
+## What was built
+- Bullet list of modules, scripts, tables, files created or changed.
+
+## Validation results
+| Check | Target | Result | Pass? |
+|---|---|---|---|
+| ... | ... | ... | ✅ / ❌ |
+
+Test suite: X passed, Y failed, Z skipped.
+
+## Sample output
+A small, real excerpt (e.g., 10 rows of a table, one generated file path) proving the stage works.
+
+## Issues and edge cases found
+- What broke, which companies/filings, root cause if known.
+
+## Changes to earlier stages
+- None | description + reason.
+
+## Decisions needing human input
+- Numbered list of questions, each with your recommended option.
+
+## Proposed next step
+One sentence. Then STOP and wait for approval.
+```
+
+---
+
+## 2. Design principles
+
+These came out of the design discussion and should guide every judgment call.
+
+1. **Data quality is the product.** The API is easy; clean, traceable numbers are hard. Optimize for correctness over coverage.
+2. **Provenance on every number.** Each value carries accession number, XBRL tag, filing timestamp, and form type. If you can't say where a number came from, it doesn't ship.
+3. **Append-only, point-in-time.** Restatements never replace originals. Every value has an `as_of` (filing acceptance time). A backtest asking "what was known on date D" must get exactly that.
+4. **Accounting identities are the fact-checker.** Balance sheet balances, net income ties across statements, cash ties to the balance sheet, quarters sum to the year. Code checks these; LLMs do not.
+5. **LLMs only for judgment.** Three agent roles, each narrow: tag mapping (cached once per tag), exception resolution (only when validation fails), KPI extraction from unstructured text (with source quotes). No LLM "manager" — the pipeline is a fixed sequence.
+6. **Precompute; serve reads only.** All heavy work happens when a filing arrives (write side). Customer requests hit precomputed tables and files (read side) with zero EDGAR or LLM calls.
+7. **Never drop companies.** Delisted, acquired, and bankrupt companies stay in the dataset forever to avoid survivorship bias. Index membership is tracked historically.
+8. **Scale in gates.** 50 hand-verified → 500 → Russell 3000 → all filers. Advance only when the exception rate and accuracy at the current tier meet thresholds.
+9. **No price redistribution.** The dataset is fundamentals only. Shares outstanding is included (from filings) so users can join their own prices.
+
+---
+
+## 3. Architecture
+
+```
+                         WRITE SIDE (batch, scheduled)
+ ┌────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+ │ EDGAR      │──▶│ Ingestion    │──▶│ Fact store   │──▶│ Mapping      │
+ │ bulk ZIPs  │   │ (rate-limit, │   │ (append-only,│   │ (deterministic│
+ │ + daily    │   │  raw cache)  │   │  point-in-   │   │  + LLM mapper,│
+ │ index      │   └──────────────┘   │  time)       │   │  cached)     │
+ └────────────┘                      └──────────────┘   └──────┬───────┘
+                                                               ▼
+ ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+ │ Exports      │◀──│ Exception    │◀──│ Identity     │◀──│ Period       │
+ │ (xlsx,       │   │ resolver +   │   │ validator    │   │ derivation   │
+ │  Parquet)    │   │ review queue │   │              │   │ (Q4, de-YTD) │
+ └──────┬───────┘   └──────────────┘   └──────────────┘   └──────────────┘
+        │
+        ▼                    READ SIDE (always on)
+ ┌──────────────┐   ┌──────────────┐
+ │ Object       │──▶│ Thin API     │──▶  customers (instant: file/table reads only)
+ │ storage      │   │              │
+ └──────────────┘   └──────────────┘
+```
+
+---
+
+## 4. Data model
+
+All tables stored as Parquet, queried with DuckDB.
+
+### `companies`
+| column | type | notes |
+|---|---|---|
+| cik | str (10, zero-padded) | primary key |
+| ticker | str | current or last known |
+| name | str | |
+| sic | str | industry code |
+| fiscal_year_end | str (MMDD) | |
+| status | enum | active / delisted / acquired / bankrupt |
+| first_seen / last_seen | date | |
+
+### `ticker_history`
+Ticker ↔ CIK mappings with valid-from / valid-to dates (tickers get reused).
+
+### `index_membership`
+| cik | index_name | start_date | end_date |
+Historical constituents. Never delete rows.
+
+### `facts_raw` — the append-only point-in-time store
+| column | type | notes |
+|---|---|---|
+| fact_id | str | deterministic hash of (cik, tag, unit, period, dims, accession) |
+| cik | str | |
+| taxonomy | str | `us-gaap`, `dei`, `ifrs-full`, or company prefix |
+| tag | str | XBRL concept name |
+| unit | str | USD, shares, USD/shares, … |
+| period_start | date / null | null for instant facts |
+| period_end | date | |
+| period_type | enum | duration / instant |
+| dimensions | json / null | segment axes and members |
+| value | decimal | exact as filed |
+| accession | str | source filing |
+| form | str | 10-K, 10-Q, 10-K/A, 8-K, … |
+| fy / fp | int / str | fiscal year and period as tagged by filer |
+| filed_at | timestamp | **EDGAR acceptance time — the point-in-time key** |
+| ingested_at | timestamp | when we stored it |
+
+### `facts_canonical`
+Raw facts mapped to the canonical template. Same provenance columns plus:
+| canonical_line | str | e.g., `IS.revenue`, `BS.total_assets` |
+| mapping_source | enum | standard / rule / llm / human |
+| mapping_id | str | FK to `tag_mappings` |
+| version | int | increments when the same (cik, line, period) is restated |
+| is_latest | bool | convenience flag for the current view |
+| derived | bool | true for Q4 / de-cumulated values |
+| derivation_inputs | list[str] | fact_ids used to derive it |
+
+### `tag_mappings`
+| mapping_id | tag | cik (null = global) | canonical_line | source | confidence | rationale | decided_at | reviewed_by |
+One decision per tag (or per tag+company for custom tags). Reused forever until changed.
+
+### `validation_results`
+| run_id | cik | period_end | check_name | expected | actual | diff | pass | as_of |
+
+### `exceptions`
+| exception_id | cik | accession | check_name | status (open/auto_resolved/needs_review/resolved) | proposed_fix | evidence | resolver (agent/human) | resolved_at |
+
+### `kpis` (later stage)
+| cik | kpi_name | period_end | value | unit | accession | source_quote | filed_at | confidence |
+
+---
+
+## 5. Repository layout
+
+```
+.
+├── README.md
+├── CLAUDE.md                # short pointer to Section 1 of this README
+├── .env.example             # SEC_USER_AGENT, ANTHROPIC_API_KEY, DATA_DIR
+├── pyproject.toml
+├── config/
+│   ├── canonical_template.yaml   # canonical lines, statement, sign, parent
+│   ├── standard_mappings.yaml    # us-gaap tag → canonical line (deterministic)
+│   └── universe_tier1.csv        # the 50 hand-picked companies
+├── src/fundamentals/
+│   ├── edgar/          # client, rate limiter, cache, bulk downloads
+│   ├── universe/       # tickers, CIKs, index membership
+│   ├── ingest/         # companyfacts → facts_raw
+│   ├── store/          # parquet/duckdb read-write, append-only guards
+│   ├── mapping/        # deterministic mapper + LLM mapper
+│   ├── derive/         # Q4, de-YTD, TTM
+│   ├── validate/       # identity checks
+│   ├── agents/         # exception resolver, KPI extractor
+│   ├── export/         # xlsx scaffolds, parquet snapshots
+│   ├── pipeline/       # incremental update orchestration
+│   └── api/            # read-only serving layer
+├── ground_truth/       # human-transcribed reference values (CSV per company)
+├── review/             # human review queue exports
+├── reports/            # stage_XX.md reports
+├── tests/
+└── data/               # gitignored: raw cache, parquet tables, exports
+```
+
+---
+
+## 6. Tech stack
+
+- Python 3.11+
+- `httpx` (async HTTP with rate limiting) and/or `edgartools` (reference / cross-check)
+- `pandas` or `polars`, `pyarrow`, `duckdb`
+- `openpyxl` (xlsx with live formulas)
+- `pydantic` (schemas), `pytest`
+- `anthropic` SDK (agents, Stages 9, 10, 12)
+- `fastapi` (Stage 15)
+
+---
+
+## 7. Stages
+
+Each stage ends with **🛑 STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 0 — Project scaffolding
+
+**Goal:** A clean, runnable skeleton with conventions enforced from day one.
+
+**Tasks**
+- Create the repository layout in Section 5, `pyproject.toml`, `.env.example`, `.gitignore` (exclude `data/`, `.env`).
+- Create `CLAUDE.md` containing only: "Follow Section 1 of README.md. Work one stage at a time. Stop and report after each stage."
+- Set up `pytest`, a linter (`ruff`), and a `make check` (or `just check`) target running lint + tests.
+- Config loader that reads `.env` and fails loudly if `SEC_USER_AGENT` is missing or lacks an email address.
+
+**Validation**
+- `make check` runs green on an empty test suite plus one config test.
+- Config test: missing / malformed `SEC_USER_AGENT` raises a clear error.
+
+**Exit criteria**
+- Repo installs with one command; checks pass.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 1 — EDGAR access layer
+
+**Goal:** A polite, cached, rate-limited client that every later stage uses. Nothing else talks to SEC directly.
+
+**Tasks**
+- Global token-bucket rate limiter: ≤ 10 req/s across all coroutines/processes (default 8 for headroom).
+- Every request sends the declared `User-Agent` and `Accept-Encoding: gzip, deflate`.
+- Retries with exponential backoff on 429/5xx; honor `Retry-After`. Circuit breaker after N consecutive failures.
+- Local raw cache keyed by URL with fetch timestamp. Cache policy configurable; default **rolling 4-year window** for full filing documents; JSON fact files always cached.
+- Endpoints:
+  - `data.sec.gov/submissions/CIK##########.json`
+  - `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`
+  - Bulk: `companyfacts.zip`, `submissions.zip` (nightly archives)
+  - Daily / quarterly form index files
+- Request logging: URL, status, bytes, latency, cache hit/miss.
+
+**Validation**
+- Unit test: limiter never exceeds 10 req/s under 50 concurrent tasks (measure with timestamps).
+- Integration test (live, small): fetch submissions + companyfacts for AAPL, MSFT, PANW; second fetch is a cache hit.
+- Test: request without User-Agent is impossible (client refuses to construct).
+
+**Exit criteria**
+- 100% of requests in the integration run carry the User-Agent.
+- Measured peak rate ≤ 10 req/s.
+- Zero unhandled exceptions on simulated 429 / 503 responses.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 2 — Universe and identifiers
+
+**Goal:** Know exactly which companies are in scope, across time, including the dead ones.
+
+**Tasks**
+- Build `companies` and `ticker_history` from SEC's ticker/CIK files and submissions data.
+- Create `config/universe_tier1.csv`: **50 companies**, deliberately mixed:
+  - ~25 large-cap non-financials across sectors (tech, industrials, consumer, healthcare, energy)
+  - ~15 small/mid caps (messier tagging)
+  - ~5 companies with known restatements or major divestitures
+  - ~5 delisted/acquired companies with ≥ 5 years of XBRL history
+  - **Exclude** banks, insurers, REITs in Tier 1 (different statement structures; later phase)
+- Propose the list in the report; the human approves or edits it.
+- `index_membership` table schema created; populate only what can be sourced legitimately (leave a documented TODO if a public source is not available).
+
+**Validation**
+- Every Tier 1 company resolves to exactly one CIK.
+- Ticker reuse test: at least one known reused ticker maps to different CIKs in different date ranges.
+- Delisted companies are present with `status != active`.
+
+**Exit criteria**
+- 50/50 resolved; list approved by human (approval happens at the STOP).
+
+🛑 **STOP — validate, report, wait for approval.** *(Include the proposed 50-company list in the report.)*
+
+---
+
+### Stage 3 — Raw fact ingestion
+
+**Goal:** Every XBRL fact for the Tier 1 universe lands in `facts_raw` with full provenance.
+
+**Tasks**
+- Parse `companyfacts` JSON into `facts_raw` rows (all taxonomies: `us-gaap`, `dei`, custom).
+- Capture `accession`, `form`, `fy`, `fp`, `filed` → `filed_at`. Where only a date is available, resolve the precise acceptance timestamp from submissions data; document the method.
+- Capture dimensional facts (segments) where available; if the companyfacts endpoint lacks dimensions, document the gap and design the hook for filing-level XBRL parsing later.
+- Deterministic `fact_id` hash; re-ingesting the same data inserts **zero** new rows.
+- Ingest `dei:EntityCommonStockSharesOutstanding` and cover-page facts.
+
+**Validation**
+- Row counts per company; distribution of forms (10-K, 10-Q, amendments).
+- Idempotency test: ingest twice → identical row count.
+- Spot check: for 5 companies, one revenue fact and one total-assets fact match the filing's HTML (human-readable verification printed in report with links).
+- Every row has non-null `accession` and `filed_at`.
+
+**Exit criteria**
+- 50/50 companies ingested; 0 null provenance fields; idempotent.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 4 — Point-in-time store
+
+**Goal:** The append-only store and the "as of date D" query that every downstream product depends on.
+
+**Tasks**
+- Store layer enforces append-only (writes that would modify/delete existing rows raise).
+- Restatement detection: same (cik, tag, unit, period, dims) reported with a different value in a later filing → both rows kept; flag on the later one.
+- Query functions:
+  - `as_of(cik, date)` → latest value per fact **filed at or before** `date`
+  - `latest(cik)` → current best values
+  - `history(cik, tag, period)` → all versions with filing times
+- Look-ahead guard: `as_of` must never return a fact with `filed_at > date`.
+
+**Validation**
+- Property test: for random (cik, date) pairs, `as_of` returns zero facts filed after `date`.
+- For the restatement companies in Tier 1, `history()` shows ≥ 2 versions of at least one fact, originals intact.
+- Report restatement counts per company.
+
+**Exit criteria**
+- Look-ahead property test passes on ≥ 1,000 random samples.
+- Append-only guard test passes.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 5 — Canonical template + deterministic mapping
+
+**Goal:** Map standard `us-gaap` tags to a fixed model template with plain rules. No LLM yet.
+
+**Tasks**
+- Define `config/canonical_template.yaml`: ~60–100 lines across IS / BS / CF, each with statement, sign convention, parent (for subtotal rollups), and whether it is required.
+  - Include: revenue, COGS, gross profit, opex lines, SBC, D&A, operating income, interest, pre-tax, tax, net income, EPS (basic/diluted), share counts; cash, receivables, inventory, PP&E, goodwill, intangibles, total assets, payables, debt (current/LT), leases, total liabilities, equity, total L+E; CFO, capex, CFI, CFF, dividends, buybacks, net change in cash.
+- `config/standard_mappings.yaml`: ordered list of candidate tags per line (e.g., revenue: `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `SalesRevenueNet`, …), with precedence rules.
+- Write mapped values to `facts_canonical` with `mapping_source = standard`.
+- Coverage report: per company, % of required lines filled; list of unmapped tags that appear on face statements.
+
+**Validation**
+- Coverage table for all 50 companies.
+- No canonical line receives two conflicting values for the same period from different tags (conflict = flagged, not silently chosen).
+
+**Exit criteria**
+- Median required-line coverage reported (no hard threshold — this sets the baseline the LLM mapper must improve).
+- Zero silent conflicts.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 6 — Period derivation
+
+**Goal:** Produce clean standalone quarters and annuals.
+
+**Tasks**
+- **Q4 derivation:** Q4 = FY (10-K) − 9M YTD (Q3 10-Q) for duration items. Instant (balance sheet) items take the FY-end value directly.
+- **De-cumulate cash flows:** Q2 = H1 − Q1; Q3 = 9M − H1 (filers report YTD).
+- Handle fiscal years not ending in December, 52/53-week years, and the first year after an IPO (missing prior quarters → leave null, never estimate).
+- TTM series for duration items.
+- Mark all derived values `derived = true` with `derivation_inputs`.
+- Point-in-time correctness: a derived value's `filed_at` = the latest `filed_at` among its inputs.
+
+**Validation**
+- For every company-year with all four quarters: Q1 + Q2 + Q3 + Q4 = FY (exact, by construction — test confirms no arithmetic bugs).
+- 10 hand-picked cases where the company *does* disclose Q4 in an 8-K: derived Q4 matches.
+- Derived `filed_at` never earlier than any input.
+
+**Exit criteria**
+- 100% of derived values have inputs recorded; sum check passes everywhere it applies.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 7 — Identity validator
+
+**Goal:** The deterministic fact-checker.
+
+**Tasks**
+- Checks per company-period (each with a tolerance equal to the filing's reporting rounding, configurable):
+  1. Total assets = total liabilities + total equity (incl. noncontrolling interest)
+  2. Net income (IS) = net income at top of CF (allowing for NCI presentation differences)
+  3. Beginning cash + net change in cash (+ FX effect) = ending cash (CF) = cash on BS (allowing for restricted cash definitions)
+  4. Quarterly sum = annual (Stage 6 re-check)
+  5. Subtotals = sum of children per the template's parent structure
+  6. Gross profit = revenue − COGS where both present
+- Write every result to `validation_results`; failures create rows in `exceptions` with status `open`.
+- Summary report: pass rate per check, per company; top failing companies.
+
+**Validation**
+- Unit tests with synthetic statements that pass and fail each check.
+- Run on all 50 companies.
+
+**Exit criteria**
+- Validator runs on 100% of Tier 1 periods.
+- **Report** the exception rate (% of company-periods with ≥ 1 failure). No threshold yet — this is the baseline for Stages 9–10.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 8 — Ground-truth evaluation harness
+
+**Goal:** A way to measure accuracy against human-verified values. Without this, no later change can be judged.
+
+**Tasks (Claude Code)**
+- Define the ground-truth CSV format: `cik, canonical_line, period_end, period_type, value, units_as_presented, source_page_or_url`.
+- Build a transcription helper: for a given company, generate a CSV pre-filled with line names and periods (values blank) plus links to the source filings.
+- Build `eval` command: compares `facts_canonical` (current view) to ground truth; tolerance = presentation rounding (e.g., ±0.5 of the unit presented in thousands/millions).
+- Metrics: accuracy (% of ground-truth cells matched), coverage (% of cells we produced at all), and a list of every mismatch.
+
+**Tasks (Human)**
+- Transcribe ground truth for **15–20 of the 50** companies (mix of large, small, restated, delisted), 3 fiscal years each, from the filings. Claude Code must not fill these values.
+
+**Validation**
+- Harness tested with a small synthetic ground truth (known matches and mismatches).
+- Once human data arrives: baseline accuracy and coverage reported.
+
+**Exit criteria**
+- Harness works. Baseline numbers recorded in `reports/stage_08.md`.
+
+🛑 **STOP — validate, report, wait for approval.** *(This stage may pause for days while ground truth is transcribed.)*
+
+---
+
+### Stage 9 — LLM tag mapper
+
+**Goal:** Map custom and unusual tags that rules can't handle — once per tag, cached forever.
+
+**Tasks**
+- Input per unmapped tag: tag name, label(s), company, statement location, calculation parent/children if available, sample values, nearby mapped lines.
+- Output (strict JSON): `canonical_line | "unmapped"`, `confidence (0–1)`, `rationale`.
+- Store every decision in `tag_mappings` with `source = llm`. Never re-ask for a tag already decided unless explicitly invalidated.
+- Confidence < threshold (default 0.8) → `review/` queue for human, not applied.
+- Post-mapping, re-run Stage 7 validator and Stage 8 eval automatically.
+- Cost and token logging per run.
+
+**Validation**
+- Eval harness: accuracy and coverage **before vs. after** LLM mapping.
+- Validator exception rate before vs. after.
+- Random sample of 30 LLM mappings printed in report for human audit.
+- Re-running the mapper produces zero new LLM calls (cache works).
+
+**Exit criteria**
+- Coverage improves vs. Stage 5 baseline.
+- Accuracy does **not** decrease vs. Stage 8 baseline.
+- Exception rate does not increase.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 10 — Exception resolver + human review queue
+
+**Goal:** Explain and fix validation failures, with evidence, or escalate them.
+
+**Tasks**
+- Agent runs only on `exceptions` with status `open`.
+- Agent may read: the failing values, their source filings (fetched via the Stage 1 client), related facts, prior periods.
+- Agent may propose: a mapping change, a missing-tag mapping, a sign correction, a reclassification note, or "genuine filer error / cannot resolve."
+- Every proposal must include **evidence** (accession + location or quoted text ≤ 1 sentence) and confidence.
+- High confidence + passes re-validation → `auto_resolved` (fix applied as new rows / mapping version; nothing overwritten).
+- Otherwise → `needs_review`, exported to `review/queue.csv` with everything a human needs to decide in under 2 minutes.
+- Human decisions ingested back from the queue file.
+
+**Validation**
+- Exception rate after resolver vs. Stage 7/9 baseline.
+- Eval accuracy unchanged or improved.
+- Audit sample: 20 `auto_resolved` exceptions printed with evidence for human review.
+- Zero auto-resolutions without evidence.
+
+**Exit criteria**
+- ≥ 90% of Tier 1 company-periods pass all identity checks (after auto + human resolution).
+- Ground-truth accuracy ≥ 99% on covered cells.
+- Review queue volume reported (items per company per year) — this number decides scale-up feasibility.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 11 — Exports: xlsx scaffolds + Parquet
+
+**Goal:** The two customer-facing outputs.
+
+**Tasks**
+- **xlsx scaffold** per company:
+  - Tabs: IS, BS, CF (annual and quarterly), Drivers, Sources.
+  - Historical values hardcoded (blue font convention); every cell has a comment or adjacent column with accession + tag.
+  - **Drivers tab** with live formulas: revenue growth, gross/EBIT/net margins, SBC % revenue, D&A % revenue, capex % revenue, NWC days (DSO, DIO, DPO), effective tax rate, share count change.
+  - Blank forecast columns with formulas linked to driver assumptions (black font), so the analyst fills in assumptions and the statements flow.
+  - Basic internal checks in-sheet (BS balances, cash ties).
+- **Parquet exports:**
+  - `current_view/` — latest values, wide or long format
+  - `point_in_time/` — full `facts_canonical` history with `filed_at`
+- Regenerate only companies whose data changed (content hash).
+
+**Validation**
+- Open 5 generated workbooks programmatically: formulas present (not values) in driver and forecast cells; no `#REF!`/`#DIV/0!` in historical periods.
+- Recalculate with LibreOffice headless; in-sheet checks evaluate to TRUE.
+- Parquet round-trip: point-in-time export reproduces Stage 4 `as_of` results exactly for 100 random samples.
+
+**Exit criteria**
+- 50/50 workbooks generated and pass checks.
+
+🛑 **STOP — validate, report, wait for approval.** *(Attach 2 sample workbooks to the report.)*
+
+---
+
+### Stage 12 — KPI extractor (8-K earnings releases)
+
+**Goal:** Capture non-XBRL metrics (segment KPIs, ARR, net retention, same-store sales, guidance, non-GAAP reconciliations).
+
+**Tasks**
+- Identify earnings-release exhibits (8-K Item 2.02, Exhibit 99.1).
+- Per company, a KPI definition list (human-approved) — start with the 15–20 ground-truth companies.
+- Agent extracts each KPI → `kpis` with a **verbatim source quote ≤ 1 sentence** and location. No quote → not stored.
+- Reconstruct company-reported adjusted EBITDA / FCF from GAAP reconciliation tables, each adjustment linked to source.
+- Cross-period consistency check: a KPI's definition change (flagged by the agent) creates a review item.
+
+**Validation**
+- Human spot-checks 30 extracted KPIs against source documents.
+- Reconciliation check: reconstructed adjusted metric = GAAP figure + listed adjustments (arithmetic exact).
+
+**Exit criteria**
+- ≥ 98% of spot-checked KPIs correct; 100% have source quotes.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 13 — Incremental update pipeline
+
+**Goal:** New filings flow through automatically; nothing is recomputed that didn't change.
+
+**Tasks**
+- Poll the EDGAR daily index (and/or recent-filings feed) for 10-K, 10-Q, 10-K/A, 10-Q/A, 8-K from in-universe CIKs.
+- For each new filing: ingest → map → derive → validate → resolve → regenerate that company's exports.
+- Idempotent and resumable (crash mid-run → rerun continues safely).
+- Earnings-season load test: simulate a burst of 500 filings in one day; measure wall time, EDGAR calls, LLM cost.
+- Run log + daily summary (filings processed, exceptions opened/resolved, queue size).
+
+**Validation**
+- Replay test: process last quarter's filings for Tier 1 in date order; final state equals a full rebuild.
+- Kill-and-resume test.
+- Burst test results reported.
+
+**Exit criteria**
+- Replay = full rebuild (exact).
+- Burst of 500 filings completes within an agreed time budget (human sets the budget at this STOP).
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+### Stage 14 — Scale-up gates
+
+**Goal:** Expand coverage only when quality holds.
+
+**Gate A: Tier 1 (50) → Tier 2 (S&P 500 non-financials)**
+- Prerequisite: Stage 10 exit criteria met.
+- Run full pipeline; measure exception rate, review-queue items per company, LLM cost per company, ground-truth accuracy on 10 newly transcribed Tier 2 companies.
+- 🛑 **STOP — report Tier 2 metrics vs. Tier 1. Wait for approval.**
+
+**Gate B: Tier 2 → Tier 3 (Russell 3000 non-financials)**
+- Prerequisite: Tier 2 accuracy ≥ 99%, review load sustainable (human decides threshold).
+- Expect higher exception rates in small caps; report by market-cap bucket.
+- Historical index membership populated; delisted companies retained.
+- 🛑 **STOP — report Tier 3 metrics by size bucket. Wait for approval.**
+
+**Gate C: Financials (banks, insurers, REITs)**
+- Separate canonical templates per industry; own ground-truth set; own validator rules.
+- 🛑 **STOP after design proposal, before building.**
+
+---
+
+### Stage 15 — Read-only serving layer
+
+**Goal:** Customers get instant results without touching the write side.
+
+**Tasks**
+- Publish exports (Parquet + xlsx) to object storage (S3 / R2).
+- Thin read-only API (FastAPI):
+  - `GET /companies` · `GET /companies/{ticker}/statements?view=current|asof&date=…`
+  - `GET /companies/{ticker}/scaffold.xlsx`
+  - `GET /bulk/point_in_time?universe=…`
+- API keys, per-key rate limits, request logging.
+- **No EDGAR calls and no LLM calls on any request path** (enforced by test).
+- Deploy target: small cloud host; the laptop runs only the write side.
+
+**Validation**
+- Load test: 4 concurrent clients each pulling 10 companies × full history → p95 latency reported (target: well under 1 s per request).
+- Test asserting request handlers import nothing from `edgar/`, `agents/`, or `mapping/`.
+- `asof` endpoint passes the Stage 4 look-ahead property test through the API.
+
+**Exit criteria**
+- Latency target met; zero write-side dependencies on the read path.
+
+🛑 **STOP — validate, report, wait for approval.**
+
+---
+
+## 8. Out of scope / future phases
+
+- **Pre-XBRL history (before ~2009–2011):** requires parsing HTML/text filings; high error risk. Phase 2, with its own ground truth.
+- **Prices / market data redistribution:** not included. Users join their own prices. Licensing for redistribution is a separate business decision.
+- **Valuation outputs (DCF/LBO/DDM):** not shipped as answers. The xlsx scaffold provides drivers and forecast structure; assumptions belong to the analyst. Operating comps (growth, margins, ROIC from filings) are a candidate later feature.
+- **Excel add-in that refreshes a user's own model:** high-value future product built on the Stage 15 API.
+- **Non-US / IFRS filers (20-F, 40-F).**
+
+---
+
+## 9. Glossary
+
+- **As-reported:** values exactly as the company filed them, not reclassified into a vendor's standard template.
+- **Point-in-time (PIT):** the dataset as it was known at a past moment, using filing acceptance timestamps and preserving original values after restatements.
+- **Look-ahead bias:** using information in a backtest or model that wasn't available at the simulated time.
+- **Survivorship bias:** testing only on companies that still exist today, inflating results.
+- **Restatement:** a company revising previously reported figures in a later filing.
+- **De-cumulation:** converting year-to-date cash flow figures into standalone quarters.
+- **Exception:** a company-period that fails one or more accounting identity checks.
+- **Accession number:** the unique ID of an SEC filing; the anchor for provenance.

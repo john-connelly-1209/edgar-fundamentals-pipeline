@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Data: raw cache, parquet tables, exports
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
