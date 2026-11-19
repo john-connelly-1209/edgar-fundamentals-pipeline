@@ -150,3 +150,17 @@ GOOGL  | 0001652044 | 2019-07-26 | (current)  | xbrl_cover+sec_ticker_file | 30
 
 ## Proposed next step
 Build Stage 3: ingest every XBRL fact for the approved Tier 1 universe into `facts_raw`. STOP — waiting for approval.
+
+## Addendum — XOM added (human decision 2c)
+- XOM is the 51st Tier 1 member (`large_cap`), using **CIK 0000034088** (Exxon Mobil Corp) with `as_of` 2024-06-30. That CIK holds 17 years of XBRL 10-Ks.
+- The successor, ExxonMobil Holdings Corp (CIK 0002115436, current holder of the XOM ticker since the 2026 reorganization), is recorded in the row's notes and in `config/reference_ciks.csv`. Linking the two CIKs is deferred to the stage that needs it.
+- Resolved values from the rebuild:
+  - name: EXXON MOBIL CORP
+  - SIC: 2911
+  - FYE: 1231
+  - status: active (10-Q filed 2026-08-03)
+  - public float: $460B (2025-06-30)
+  - first seen: 1994-03-04
+- Checks rerun: 51/51 resolve to exactly one CIK; all other Stage 2 checks pass; test suite 76 passed.
+- The member count in `validate()` and `tests/test_universe.py` changed from 50 to 51.
+- **Issue found on rebuild:** one SEC page (a 2010 Merck cover page) returned HTTP 502 five times in a row. The client raised `RetriesExhausted` as designed, which aborted the whole build. Rerunning succeeded, since everything else was cached. Option for later: let the builder record a failed cover page as missing instead of aborting.

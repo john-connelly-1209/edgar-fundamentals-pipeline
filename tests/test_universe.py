@@ -217,11 +217,11 @@ def test_cover_filings_selection():
 
 def test_tier1_config_shape():
     members = load_members(Path(__file__).parent.parent / "config" / "universe_tier1.csv")
-    assert len(members) == 50
-    assert len({m.cik for m in members}) == 50 and len({m.ticker for m in members}) == 50
+    assert len(members) == 51
+    assert len({m.cik for m in members}) == 51 and len({m.ticker for m in members}) == 51
     cats = {c: sum(m.category == c for m in members) for c in {m.category for m in members}}
     assert cats == {
-        "large_cap": 25,
+        "large_cap": 26,
         "small_mid_cap": 15,
         "restatement_divestiture": 5,
         "delisted_acquired": 5,

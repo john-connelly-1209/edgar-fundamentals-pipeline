@@ -49,3 +49,4 @@ delisted_acquired,ATVI,0000718877,"Activision Blizzard, Inc.",7372,1231,acquired
 delisted_acquired,TIF,0000098246,TIFFANY & CO,5944,0131,acquired,8-K 0001193125-21-004213 filed 2021-01-07 item 5.01,11273922094.0,2019-07-31,10,1994-02-14,acquired by LVMH Jan 2021
 delisted_acquired,XLNX,0000743988,XILINX INC,3674,0402,acquired,8-K 0001104659-22-021762 filed 2022-02-14 item 5.01,20370129000.0,2020-09-26,11,1994-12-09,acquired by AMD Feb 2022
 delisted_acquired,BBBY,0000886158,"20230930-DK-Butterfly-1, Inc.",5700,0228,bankrupt,8-K 0001193125-23-247428 filed 2023-09-29 item 1.03,848397597.0,2022-08-27,14,1995-02-03,Chapter 11 Apr 2023
+large_cap,XOM,0000034088,EXXON MOBIL CORP,2911,1231,active,10-Q filed 2026-08-03,460000000000.0,2025-06-30,17,1994-03-04,"2026 holding-company reorganization: XOM ticker and filings moved to successor CIK 2115436 (ExxonMobil Holdings Corp, Form 25-NSE 2026-07-02); pre-2026 history under this CIK"

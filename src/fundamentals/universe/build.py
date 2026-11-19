@@ -222,7 +222,7 @@ def validate(build: UniverseBuild) -> list[dict]:
             "check": "Tier 1 tickers resolve to exactly one CIK (the listed one)",
             "target": f"{n}/{n}",
             "result": f"{n - len(bad)}/{n}",
-            "passed": not bad and n == 50,
+            "passed": not bad and n == 51,
             "details": bad,
         }
     )
