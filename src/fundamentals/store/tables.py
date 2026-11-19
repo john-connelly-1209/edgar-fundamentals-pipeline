@@ -33,8 +33,13 @@ def read_table(data_dir: str | Path, name: str) -> pa.Table:
 
 
 def connect(data_dir: str | Path) -> duckdb.DuckDBPyConnection:
-    """In-memory DuckDB with one view per parquet table."""
+    """In-memory DuckDB with one view per parquet table (file or directory of part files)."""
     con = duckdb.connect()
-    for path in sorted((Path(data_dir) / "tables").glob("*.parquet")):
+    tables = Path(data_dir) / "tables"
+    for path in sorted(tables.glob("*.parquet")):
         con.execute(f"CREATE VIEW {path.stem} AS SELECT * FROM read_parquet('{path.as_posix()}')")
+    for d in sorted(p for p in tables.glob("*") if p.is_dir()):
+        if any(d.rglob("*.parquet")):
+            glob = f"{d.as_posix()}/**/*.parquet"
+            con.execute(f"CREATE VIEW {d.name} AS SELECT * FROM read_parquet('{glob}')")
     return con

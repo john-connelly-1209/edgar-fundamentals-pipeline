@@ -34,6 +34,33 @@ TICKER_HISTORY = pa.schema(
     ]
 )
 
+# The point-in-time fact store. One row per (fact, filing that reported it).
+FACT_VALUE = pa.decimal128(38, 6)  # every Tier 1 value fits exactly (max 16 int / 6 frac digits)
+FACTS_RAW = pa.schema(
+    [
+        ("fact_id", pa.string()),  # sha256 of (cik, taxonomy, tag, unit, period, dims, accession)
+        ("cik", pa.string()),
+        ("taxonomy", pa.string()),  # us-gaap, dei, srt, ecd, ... (custom prefixes: see Stage 3)
+        ("tag", pa.string()),
+        ("unit", pa.string()),
+        ("period_start", pa.date32()),  # null for instant facts
+        ("period_end", pa.date32()),
+        ("period_type", pa.string()),  # duration / instant
+        ("dimensions", pa.string()),  # canonical JSON {axis: member}; null = no dimensions
+        ("value", FACT_VALUE),
+        ("accession", pa.string()),
+        ("form", pa.string()),
+        ("fy", pa.int32()),  # as tagged by the filer for the *filing*, not the fact's period
+        ("fp", pa.string()),
+        ("filed_date", pa.date32()),  # EDGAR filing date
+        ("filed_at", pa.timestamp("us", tz="UTC")),  # EDGAR acceptance time: the PIT key
+        ("filed_at_source", pa.string()),
+        ("frame", pa.string()),  # SEC's calendar frame, e.g. CY2023Q4I (null if not framed)
+        ("source", pa.string()),  # companyfacts (future: filing_xbrl for dimensional facts)
+        ("ingested_at", pa.timestamp("us", tz="UTC")),
+    ]
+)
+
 INDEX_MEMBERSHIP = pa.schema(
     [
         ("cik", pa.string()),
