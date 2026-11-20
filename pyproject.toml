@@ -43,3 +43,4 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/test_ingest.py" = ["E501"]  # literal JSON / inline-XBRL fixtures
+"tests/test_filing_xbrl.py" = ["E501"]  # literal XBRL instance / inline-XBRL fixtures

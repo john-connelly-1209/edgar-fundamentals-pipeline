@@ -1,8 +1,12 @@
-"""python -m fundamentals.ingest — Stage 3: ingest Tier 1 companyfacts, then validate.
+"""python -m fundamentals.ingest — Stage 3: ingest Tier 1 facts, then validate.
 
-Runs the ingest twice (the second pass must insert zero rows), checks provenance
-columns, writes per-company counts to reports/stage_03_counts.csv and spot-checks
-revenue and total assets for 5 companies against the filings' own HTML.
+Sources, in order: companyfacts (standard non-dimensional facts), then every
+periodic filing's own XBRL instance (extension and dimensional facts; README
+D8/D13). Runs both twice (the second pass must insert zero rows), checks
+provenance columns, cross-checks the two sources, writes per-company counts to
+reports/stage_03_counts.csv and spot-checks facts for 5 companies against the
+filings' own HTML: revenue, total assets, one extension fact and one
+dimensional fact each.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ import csv
 import json
 import logging
 import sys
+from collections import Counter
 from pathlib import Path
 
 from fundamentals.config import load_settings
@@ -19,9 +24,11 @@ from fundamentals.edgar import endpoints
 from fundamentals.edgar.cache import Kind
 from fundamentals.edgar.client import EdgarClient
 from fundamentals.ingest.run import (
+    STANDARD_SQL,
     counts_by_company,
     form_distribution,
     ingest,
+    ingest_filings,
     null_provenance,
     taxonomy_distribution,
 )
@@ -37,6 +44,7 @@ SPOT_TICKERS = [
     "LWAY",
     "BBBY",
 ]  # large, divestiture, restated, micro, bankrupt
+SHARE_CLASS_TICKERS = ["GOOGL", "SHAK", "MBUU"]  # README D9
 REVENUE_TAGS = [
     "Revenues",
     "RevenueFromContractWithCustomerExcludingAssessedTax",
@@ -77,7 +85,8 @@ async def spot_checks(client: EdgarClient, data_dir: Path, members) -> list:
             rev = con.execute(
                 "select tag, period_start, period_end, value from facts_raw "
                 "where cik = ? and accession = ? and taxonomy = 'us-gaap' and tag = ? "
-                "and period_type = 'duration' and period_end - period_start > 350 "
+                "and dimensions is null and period_type = 'duration' "
+                "and period_end - period_start > 350 "
                 "order by period_end desc limit 1",
                 [cik, accn, tag],
             ).fetchone()
@@ -86,22 +95,39 @@ async def spot_checks(client: EdgarClient, data_dir: Path, members) -> list:
         assets = con.execute(
             "select tag, period_start, period_end, value from facts_raw "
             "where cik = ? and accession = ? and taxonomy = 'us-gaap' and tag = 'Assets' "
-            "order by period_end desc limit 1",
+            "and dimensions is null order by period_end desc limit 1",
             [cik, accn],
         ).fetchone()
-        for fact in (rev, assets):
-            if fact is None:
-                results.append((t, None))
+        # Extension fact: the largest non-dimensional company-specific value.
+        ext = con.execute(
+            "select taxonomy || ':' || tag, period_start, period_end, value from facts_raw "
+            "where cik = ? and accession = ? and source = 'filing_xbrl' and dimensions is null "
+            f"and taxonomy not in {STANDARD_SQL} order by abs(value) desc, tag limit 1",
+            [cik, accn],
+        ).fetchone()
+        # Dimensional fact: revenue split by an axis if there is one, else the largest.
+        dim = con.execute(
+            "select taxonomy || ':' || tag, period_start, period_end, value, dimensions "
+            "from facts_raw where cik = ? and accession = ? and dimensions is not null "
+            "and taxonomy = 'us-gaap' "
+            "order by list_contains(?, tag) desc, abs(value) desc, dimensions limit 1",
+            [cik, accn, REVENUE_TAGS],
+        ).fetchone()
+        candidates = [
+            ("revenue", rev and (f"us-gaap:{rev[0]}", *rev[1:], None)),
+            ("assets", assets and (f"us-gaap:{assets[0]}", *assets[1:], None)),
+            ("extension", ext and (*ext, None)),
+            ("dimensional", dim and (*dim[:4], json.loads(dim[4]))),
+        ]
+        for kind, fact in candidates:
+            if not fact:
+                results.append((t, kind, None))
                 continue
-            tag, start, end, value = fact
-            results.append(
-                (
-                    t,
-                    await check_fact(
-                        client, t, cik, accn, doc, filed, f"us-gaap:{tag}", start, end, value
-                    ),
-                )
+            concept, start, end, value, dims = fact
+            check = await check_fact(
+                client, t, cik, accn, doc, filed, concept, start, end, value, dims
             )
+            results.append((t, kind, check))
     return results
 
 
@@ -113,23 +139,55 @@ async def main() -> int:
     ok = True
     async with EdgarClient.from_settings(settings) as client:
         first = await ingest(client, store, members)
+        first_x = await ingest_filings(client, store, members)
         second = await ingest(client, store, members)
+        second_x = await ingest_filings(client, store, members)
         spots = await spot_checks(client, settings.data_dir, members)
 
-    total_rows = sum(r.source_rows for r in first)
     print(
-        f"pass 1: {sum(r.inserted for r in first):,} rows inserted from {total_rows:,} source facts"
+        f"companyfacts pass 1: {sum(r.inserted for r in first):,} rows inserted "
+        f"from {sum(r.source_rows for r in first):,} source facts"
     )
-    print(f"pass 2: {sum(r.inserted for r in second):,} rows inserted (idempotency target: 0)")
-    ok &= all(r.inserted == 0 for r in second)
+    print(
+        f"filing XBRL pass 1: {sum(r.inserted for r in first_x):,} rows inserted from "
+        f"{sum(r.source_rows for r in first_x):,} parsed facts in "
+        f"{sum(r.parsed for r in first_x):,}/{sum(r.filings for r in first_x):,} filings"
+    )
+    again = sum(r.inserted for r in second) + sum(r.inserted for r in second_x)
+    print(f"pass 2 (both sources): {again:,} rows inserted (idempotency target: 0)")
+    ok &= again == 0
     stored = store.read(columns=["fact_id"]).num_rows
     print(f"stored rows: {stored:,}")
 
+    buckets, skipped = Counter(), Counter()
+    for r in first_x:
+        buckets.update(r.buckets)
+        skipped.update(r.skipped)
+    print(f"filing XBRL facts by outcome: {dict(buckets)}")
+    print(f"filing XBRL facts skipped (not storable as numeric rows): {dict(skipped)}")
+    failed = [(r.ticker, a, e) for r in first_x for a, e in r.failed]
+    print(f"filings whose instance could not be read: {len(failed)}")
+    for t, a, e in failed:
+        print(f"    {t} {a}: {e}")
+    ok &= not failed
+    conflicts = [(r.ticker, *c) for r in first_x for c in r.conflicts]
+    # The stored (companyfacts) row is kept either way: the store is append-only.
+    money = [c for c in conflicts if c[-1] == "USD"]
+    print(f"same fact_id, different value (companyfacts vs filing): {len(conflicts)} "
+          f"({len(money)} in USD; by unit: {dict(Counter(c[-1] for c in conflicts))})")  # fmt: skip
+    for c in conflicts:
+        print(f"    {c}")
+    ok &= not money
+    missing = [(r.ticker, *m) for r in first_x for m in r.missing_from_companyfacts]
+    print(f"standard non-dimensional facts missing from companyfacts (inserted): {len(missing)}")
+    for m in missing[:20]:
+        print(f"    {m}")
+
     counts = counts_by_company(settings.data_dir)
     ingested = {c[0] for c in counts}
-    missing = [m.ticker for m in members if m.cik not in ingested]
-    print(f"companies ingested: {len(ingested)}/{len(members)} {missing or ''}")
-    ok &= not missing
+    missing_co = [m.ticker for m in members if m.cik not in ingested]
+    print(f"companies ingested: {len(ingested)}/{len(members)} {missing_co or ''}")
+    ok &= not missing_co
 
     nulls = null_provenance(store)
     print(f"null provenance: {nulls}")
@@ -152,6 +210,26 @@ async def main() -> int:
     for accn, cik, fd, fa, n in adjusted:
         print(f"    {accn} (cik {cik}): filing date {fd}, accepted {fa}, {n} facts")
 
+    by_ticker = {m.ticker: m.cik for m in members}
+    for t in SHARE_CLASS_TICKERS:
+        n, classes = con.execute(
+            "select count(*), count(distinct dimensions) from facts_raw where cik = ? "
+            "and tag = 'EntityCommonStockSharesOutstanding'",
+            [by_ticker[t]],
+        ).fetchone()
+        print(f"{t}: EntityCommonStockSharesOutstanding rows {n} ({classes} share classes)")
+        ok &= n > 0
+    with_ext = con.execute(
+        "select count(distinct cik) from facts_raw where source = 'filing_xbrl' "
+        f"and taxonomy not in {STANDARD_SQL}"
+    ).fetchone()[0]
+    with_dim = con.execute(
+        "select count(distinct cik) from facts_raw where dimensions is not null"
+    ).fetchone()[0]
+    print(f"companies with extension facts: {with_ext}/{len(members)}")
+    print(f"companies with dimensional facts: {with_dim}/{len(members)}")
+    ok &= with_ext == len(members) and with_dim == len(members)
+
     print("\ntaxonomies:", taxonomy_distribution(store))
     print("forms:", form_distribution(settings.data_dir)[:12])
 
@@ -164,6 +242,10 @@ async def main() -> int:
                 "ticker",
                 "cik",
                 "rows",
+                "companyfacts",
+                "filing_xbrl",
+                "dimensional",
+                "extension",
                 "10-K",
                 "10-Q",
                 "amendments",
@@ -179,9 +261,9 @@ async def main() -> int:
     print(f"wrote {out}")
 
     print("\nspot checks (stored value vs. inline XBRL in the filing's HTML):")
-    for t, s in spots:
+    for t, kind, s in spots:
         if s is None:
-            print(f"  {t}: no fact found to check")
+            print(f"  {t} {kind}: no fact found to check")
             ok = False
             continue
         ok &= s.matched
@@ -189,7 +271,7 @@ async def main() -> int:
             f"'{d.text}' x10^{d.scale}{' neg' if d.negative else ''}" for d in s.displayed
         )
         print(
-            f"  [{'MATCH' if s.matched else 'MISMATCH'}] {t} {s.concept} {s.period}: "
+            f"  [{'MATCH' if s.matched else 'MISMATCH'}] {t} {kind} {s.concept} {s.period}: "
             f"stored {s.stored:,} | shown {shown or 'not found'}\n      {s.url}"
         )
     return 0 if ok else 1

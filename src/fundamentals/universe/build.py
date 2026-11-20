@@ -18,7 +18,7 @@ from pathlib import Path
 
 from fundamentals.edgar import endpoints
 from fundamentals.edgar.cache import Kind
-from fundamentals.edgar.client import EdgarClient
+from fundamentals.edgar.client import EdgarClient, EdgarHTTPError, RetriesExhausted
 from fundamentals.store import schemas
 from fundamentals.store.tables import write_table
 from fundamentals.universe.cover import fetch_cover, parse_cover
@@ -50,6 +50,8 @@ class CompanyData:
     submissions: dict
     filings: list[Filing]
     covers: list[CoverObservation] = field(default_factory=list)
+    # Cover pages SEC kept failing on (accession, error). Recorded, not fatal (README D6).
+    failed_covers: list[tuple[str, str]] = field(default_factory=list)
     public_float: tuple[float, str] | None = None  # (USD, period end)
 
 
@@ -112,7 +114,13 @@ async def fetch_company_data(client: EdgarClient, cik: str, with_float: bool) ->
     data = CompanyData(cik, sub, filings)
 
     async def one(f: Filing) -> CoverObservation | None:
-        page = await fetch_cover(client, cik, f.accession)
+        try:
+            page = await fetch_cover(client, cik, f.accession)
+        except (RetriesExhausted, EdgarHTTPError) as e:
+            # One bad page must not abort the whole build: record it as missing.
+            # (CircuitOpen and other systemic errors still propagate.)
+            data.failed_covers.append((f.accession, str(e)))
+            return None
         if page is None:
             return None
         mine = tuple(s for s in parse_cover(page, cik) if s.cik == cik)
@@ -284,6 +292,18 @@ def validate(build: UniverseBuild) -> list[dict]:
             "result": str(len(fin)),
             "passed": not fin,
             "details": fin,
+        }
+    )
+
+    # Informational (README D6): pages recorded as missing instead of aborting the build.
+    failed = [f"{d.cik} {a}: {err}" for d in build.data.values() for a, err in d.failed_covers]
+    results.append(
+        {
+            "check": "Cover pages recorded as missing after repeated SEC errors",
+            "target": "reported (not fatal)",
+            "result": str(len(failed)),
+            "passed": True,
+            "details": failed,
         }
     )
     return results

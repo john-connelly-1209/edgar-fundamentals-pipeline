@@ -170,3 +170,6 @@ Build Stage 3: ingest every XBRL fact for the approved Tier 1 universe into `fac
 - Q2: option (c), XOM added as the 51st member. Linking it to successor CIK 0002115436 will be attempted in Stage 4 (D7).
 - Q3: keep debt/preferred symbols and add an equity/debt flag later (D4).
 - Addendum issue (builder aborts on a failing page): **approved to change**. The builder will record the page as missing instead of aborting (D6). Not yet implemented.
+
+## Update 2026-11-20: D6 implemented
+The builder now records a cover page that keeps failing (SEC errors after all retries) as missing instead of aborting the build, and lists it under an informational validation check. Implemented during the Stage 3 rework; see `reports/stage_03.md`, "Changes to earlier stages". Test: `tests/test_universe.py::test_failing_cover_page_is_recorded_not_fatal`.

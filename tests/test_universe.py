@@ -251,3 +251,59 @@ def test_validate_flags_unresolved_member():
     )
     first = validate(build)[0]
     assert not first["passed"] and "AAA" in first["details"][0]
+
+
+def test_failing_cover_page_is_recorded_not_fatal(tmp_path):
+    """README D6: one cover page that keeps failing is recorded as missing."""
+    import asyncio
+
+    import httpx
+
+    from fundamentals.edgar.client import EdgarClient
+    from fundamentals.edgar.ratelimit import RateLimiter
+    from fundamentals.universe.build import fetch_company_data
+
+    cik = "0000000001"
+    sub = {
+        "cik": "1",
+        "name": "Test Co",
+        "filings": {
+            "recent": {
+                "accessionNumber": ["0000000001-25-000001", "0000000001-26-000001"],
+                "form": ["10-K", "10-K"],
+                "filingDate": ["2025-02-01", "2026-02-01"],
+                "isXBRL": [1, 1],
+            },
+            "files": [],
+        },
+    }
+    good = tr("Trading Symbol", "TST")
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        if url.endswith(f"CIK{cik}.json"):
+            return httpx.Response(200, json=sub)
+        if "000000000125000001/R1.htm" in url:
+            return httpx.Response(502)  # always fails
+        if "000000000126000001/R1.htm" in url:
+            return httpx.Response(200, text=f"<table>{good}</table>")
+        return httpx.Response(404)
+
+    async def no_sleep(_):
+        return None
+
+    async def go():
+        async with EdgarClient(
+            "Test Suite test@example.com",
+            tmp_path / "data",
+            transport=httpx.MockTransport(handler),
+            limiter=RateLimiter(10, state_file=tmp_path / "rl.state"),
+            sleep=no_sleep,
+            max_retries=1,
+        ) as c:
+            return await fetch_company_data(c, cik, with_float=False)
+
+    data = asyncio.run(go())
+    assert [a for a, _ in data.failed_covers] == ["0000000001-25-000001"]
+    assert "502" in data.failed_covers[0][1]
+    assert [o.accession for o in data.covers] == ["0000000001-26-000001"]

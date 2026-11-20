@@ -9,6 +9,9 @@ Policy (configurable via CachePolicy):
 - Bulk ZIPs: always cached (streamed to disk).
 - Filing metadata pages (e.g. the rendered XBRL cover page R1.htm): small and
   immutable once filed, so always cached.
+- XBRL instance documents: immutable once filed, always cached, and stored
+  gzip-compressed on disk (they are large and compress ~10x). Reads return
+  the original bytes.
 - Full filing documents: cached only if the filing date is inside a rolling
   window (default 4 years); `prune()` evicts documents that fall out of it.
 
@@ -17,6 +20,7 @@ The cache holds raw downloads only; it is not the fact store and may be pruned.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -32,6 +36,10 @@ class Kind(StrEnum):
     BULK = "bulk"
     DOCUMENT = "documents"
     FILING_META = "filing_meta"
+    XBRL_INSTANCE = "xbrl_instance"
+
+
+COMPRESSED_KINDS = frozenset({Kind.XBRL_INSTANCE})
 
 
 @dataclass(frozen=True)
@@ -41,6 +49,7 @@ class CachePolicy:
     cache_index: bool = True
     cache_bulk: bool = True
     cache_filing_meta: bool = True
+    cache_xbrl_instance: bool = True
 
     def should_cache(
         self, kind: Kind, filed_date: date | None = None, today: date | None = None
@@ -53,6 +62,8 @@ class CachePolicy:
             return self.cache_bulk
         if kind is Kind.FILING_META:
             return self.cache_filing_meta
+        if kind is Kind.XBRL_INSTANCE:
+            return self.cache_xbrl_instance
         if self.document_window_years is None:
             return True
         if filed_date is None:
@@ -75,7 +86,8 @@ class CacheEntry:
     meta: dict
 
     def read_bytes(self) -> bytes:
-        return self.body_path.read_bytes()
+        raw = self.body_path.read_bytes()
+        return gzip.decompress(raw) if self.meta.get("compression") == "gzip" else raw
 
 
 class RawCache:
@@ -104,12 +116,21 @@ class RawCache:
         body, _ = self.paths(kind, url)
         body.parent.mkdir(parents=True, exist_ok=True)
         tmp = body.with_suffix(".body.tmp")
-        tmp.write_bytes(content)
+        compressed = kind in COMPRESSED_KINDS
+        tmp.write_bytes(gzip.compress(content, 6) if compressed else content)
         os.replace(tmp, body)
-        return self.commit(kind, url, status=status, filed_date=filed_date)
+        return self.commit(
+            kind, url, status=status, filed_date=filed_date, original_bytes=len(content)
+        )
 
     def commit(
-        self, kind: Kind, url: str, *, status: int, filed_date: date | None = None
+        self,
+        kind: Kind,
+        url: str,
+        *,
+        status: int,
+        filed_date: date | None = None,
+        original_bytes: int | None = None,
     ) -> CacheEntry:
         """Write metadata for a body already in place (used by streamed downloads)."""
         body, meta_path = self.paths(kind, url)
@@ -118,9 +139,12 @@ class RawCache:
             "kind": kind.value,
             "fetched_at": datetime.now(UTC).isoformat(),
             "status": status,
-            "bytes": body.stat().st_size,
+            "bytes": original_bytes if original_bytes is not None else body.stat().st_size,
             "filed_date": filed_date.isoformat() if filed_date else None,
         }
+        if kind in COMPRESSED_KINDS and original_bytes is not None:
+            meta["compression"] = "gzip"
+            meta["stored_bytes"] = body.stat().st_size
         tmp = meta_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(meta), encoding="utf-8")
         os.replace(tmp, meta_path)
