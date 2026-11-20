@@ -1,7 +1,7 @@
 # Stage 02 Report — Universe and identifiers
 
 ## Status
-PASS (pending human approval of the 50-company list)
+PASS (51-company list approved by human, 2026-11-20; see README decision log D3)
 
 ## What was built
 - `src/fundamentals/universe/`
@@ -164,3 +164,9 @@ Build Stage 3: ingest every XBRL fact for the approved Tier 1 universe into `fac
 - Checks rerun: 51/51 resolve to exactly one CIK; all other Stage 2 checks pass; test suite 76 passed.
 - The member count in `validate()` and `tests/test_universe.py` changed from 50 to 51.
 - **Issue found on rebuild:** one SEC page (a 2010 Merck cover page) returned HTTP 502 five times in a row. The client raised `RetriesExhausted` as designed, which aborted the whole build. Rerunning succeeded, since everything else was cached. Option for later: let the builder record a failed cover page as missing instead of aborting.
+
+## Human decisions (recorded 2026-11-20)
+- Q1: the 51-company list is **approved** (README D3). The restatement group stays provisional. Any member that fails the Stage 4 check is replaced and the checks are rerun (D5).
+- Q2: option (c), XOM added as the 51st member. Linking it to successor CIK 0002115436 will be attempted in Stage 4 (D7).
+- Q3: keep debt/preferred symbols and add an equity/debt flag later (D4).
+- Addendum issue (builder aborts on a failing page): **approved to change**. The builder will record the page as missing instead of aborting (D6). Not yet implemented.

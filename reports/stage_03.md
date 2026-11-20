@@ -1,7 +1,7 @@
 # Stage 03 Report — Raw fact ingestion
 
 ## Status
-PASS
+PARTIAL (downgraded by human, 2026-11-20). Custom/extension taxonomies are not yet ingested; see README decision log D8.
 
 ## What was built
 - `src/fundamentals/store/schemas.py`: the `FACTS_RAW` schema, with every column in README §4 plus:
@@ -124,3 +124,10 @@ Store size: 90 MB of Parquet for 1.26M rows. The first full run takes about 3 mi
 
 ## Proposed next step
 Build Stage 4: the append-only point-in-time store guards, restatement detection, and the `as_of` / `latest` / `history` queries with the look-ahead property test. STOP — waiting for approval.
+
+## Human decisions (recorded 2026-11-20)
+- Status downgraded to **PARTIAL**. Custom/extension taxonomies must be added to `facts_raw` from filing-level XBRL before Stage 4 (README D8). Not yet implemented.
+- Q1: originally deferred to just before Stage 9 (D10). Superseded by D13: the Stage 3 rework builds the filing-level parser now and captures both extension tags and dimensional facts.
+- Q2: `as_of` date D = end of day D in US Eastern time (D11).
+- Missing shares outstanding for GOOGL/SHAK/MBUU: accepted gap (D9).
+- Odd filer periods: keep them as filed. Stage 6 ignores them (D12).

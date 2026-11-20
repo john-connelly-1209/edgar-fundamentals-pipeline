@@ -47,3 +47,7 @@ check passed
 
 ## Proposed next step
 Build Stage 1 (EDGAR access layer: rate-limited, cached, User-Agent-enforcing client). STOP — waiting for approval.
+
+## Human decisions (recorded 2026-11-20)
+- Q1: keep `python scripts/check.py` as the task runner (README D1).
+- Q2/Q3: resolved. Git identity was set and the stage was committed and tagged `stage-00`.

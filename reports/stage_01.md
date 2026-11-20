@@ -70,3 +70,7 @@ peak requests in any 1s window: 7
 
 ## Proposed next step
 Build Stage 2 (universe and identifiers), including the proposed 50-company Tier 1 list. STOP — waiting for approval.
+
+## Human decisions (recorded 2026-11-20)
+- Q1: resolved. Committed and tagged `stage-01`.
+- Q2: keep the live SEC test in every check run (README D2).

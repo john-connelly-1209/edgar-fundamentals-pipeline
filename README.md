@@ -82,6 +82,31 @@ A small, real excerpt (e.g., 10 rows of a table, one generated file path) provin
 One sentence. Then STOP and wait for approval.
 ```
 
+### Project status and decision log (read this after a crash or a new session)
+
+**Current position (2026-11-20):** Stages 0–2 approved. Stage 3 is committed (`stage-03`) but downgraded to **PARTIAL** because custom/extension taxonomies are not yet ingested (decision D8). Stage 4 has **not** started. Before Stage 4 starts: finish the Stage 3 rework (D8) and the Stage 2 builder fix (D11).
+
+These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
+
+| # | From | Question | Decision |
+|---|---|---|---|
+| D1 | Stage 0 | Task runner on Windows | Keep `python scripts/check.py` as the entry point. `make` is optional. |
+| D2 | Stage 1 | Live SEC test in every check run | Keep it in (~7 polite requests). Use `pytest -m "not live"` when offline. |
+| D3 | Stage 2 | Tier 1 list | **Approved**: 51 companies (the 50 proposed plus XOM, CIK 0000034088, as the 51st). |
+| D4 | Stage 2 | Debt and preferred symbols (`KO35`, `ORCL PRD`, …) in `ticker_history` | Keep them. Add an equity/debt flag (from `security_title`) in a later stage. |
+| D5 | Stage 2 | Restatement picks (KHC, PLUG, GVA) are provisional | If one fails the Stage 4 check (`history()` shows ≥ 2 versions of a fact), **replace it** with a company that has a verifiable restatement, ingest the new company, and rerun the checks. Report the swap. |
+| D6 | Stage 2 | Builder aborts when one SEC page keeps failing (e.g. a 2010 MRK cover page, 5× HTTP 502) | **Change it**: record the page as missing (logged, counted in the report) instead of aborting the build. Report this under "Changes to earlier stages". |
+| D7 | Stage 2 / 3 | XOM's successor CIK 0002115436 (2026 holding-company reorganization; XOM data in `0000034088` stops at 2026-03-31) | Attempt the predecessor/successor CIK link in **Stage 4**. |
+| D8 | Stage 3 | companyfacts has no company-specific (extension) tags, but Stage 3 says to ingest "custom" | Stage 3 status is **PARTIAL**. Add custom/extension taxonomies to `facts_raw` (filing-level XBRL, `source = filing_xbrl`) before moving on. |
+| D9 | Stage 3 | GOOGL, SHAK, MBUU have no `dei:EntityCommonStockSharesOutstanding` (per-class facts are dropped by companyfacts) | Accepted as a known gap. It is fixed when filing-level dimensional facts are ingested. |
+| D10 | Stage 3 | When to build the filing-level XBRL parser (dimensions + extension tags) | Defer the full parser to just before Stage 9. Stage 5 reports which required lines are blocked by it. **Note:** D8 pulls the extension-tag part forward into Stage 3. See the open item below. |
+| D11 | Stage 3 | Meaning of date `D` in `as_of(cik, D)` | `D` = **end of day D in US Eastern time** (America/New_York, DST-aware), compared against UTC `filed_at`. |
+| D12 | Stage 3 | Odd filer periods (ORCL 1900→2199, MRK/COP comparatives back to 1995–1998) | Store them exactly as filed. Stage 6 ignores periods that don't look like a fiscal period. |
+
+| D13 | Human, 2026-11-20 | D8 and D10 overlap: should the Stage 3 rework capture only extension tags, or dimensional facts as well? | **Both, in one pass.** The Stage 3 rework builds the filing-level XBRL parser now and ingests extension tags **and** dimensional (segment / per-class) facts into `facts_raw` with `source = filing_xbrl`. This replaces the deferral in D10 and should close D9. |
+
+**Next work (in order):** (1) the Stage 3 rework per D8/D13; (2) the Stage 2 builder fix per D6; (3) rerun the Stage 3 validation, update `reports/stage_03.md`, STOP. Stage 4 starts only after human approval.
+
 ---
 
 ## 2. Design principles
