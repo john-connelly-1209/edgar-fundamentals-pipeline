@@ -1,0 +1,117 @@
+# Canonical model template (Stage 5).
+#
+# Each line:
+#   statement: IS | BS | CF
+#   period:    duration | instant
+#   unit:      money (USD) | per_share (USD/shares) | shares
+#   sign:      the sign convention of the stored value. Values are stored exactly as
+#              the filer tagged them; nothing is flipped. XBRL elements have a
+#              fixed balance type, so:
+#                positive          normally positive (revenue, assets, ...)
+#                expense_positive  a cost or expense, reported as a positive number
+#                outflow_positive  a cash outflow, reported as a positive number
+#                signed            either sign is normal (other income, changes)
+#   parent:    the subtotal this line rolls up into (Stage 7 checks subtotals).
+#              `rollup: minus` means the line is subtracted from its parent.
+#   required:  counts toward the Stage 5 coverage baseline.
+#   complete:  (parents only) the template's children are ALL of the parent's
+#              components, so Stage 7 can check parent = sum of children. Most
+#              parents are not complete (filers add their own lines), so their
+#              subtotals are not checked.
+#
+# Lines are deliberately not exhaustive for every industry: a gap here is a
+# coverage gap (reported), never a reason to estimate.
+
+lines:
+  # ---------------------------------------------------------------- income statement
+  IS.revenue:                  {statement: IS, period: duration, unit: money, sign: positive, parent: IS.gross_profit, required: true}
+  IS.cogs:                     {statement: IS, period: duration, unit: money, sign: expense_positive, parent: IS.gross_profit, rollup: minus, required: true}
+  IS.gross_profit:             {statement: IS, period: duration, unit: money, sign: signed, required: false, complete: true}
+  IS.rnd:                      {statement: IS, period: duration, unit: money, sign: expense_positive, parent: IS.total_opex, required: false}
+  IS.sga:                      {statement: IS, period: duration, unit: money, sign: expense_positive, parent: IS.total_opex, required: true}
+  IS.selling_marketing:        {statement: IS, period: duration, unit: money, sign: expense_positive, parent: IS.sga, required: false}
+  IS.general_admin:            {statement: IS, period: duration, unit: money, sign: expense_positive, parent: IS.sga, required: false}
+  IS.dna:                      {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.amortization_intangibles: {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.restructuring:            {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.impairment_goodwill:      {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.total_opex:               {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.costs_and_expenses:       {statement: IS, period: duration, unit: money, sign: expense_positive, required: false}
+  IS.operating_income:         {statement: IS, period: duration, unit: money, sign: signed, required: true}
+  IS.interest_expense:         {statement: IS, period: duration, unit: money, sign: expense_positive, required: true}
+  IS.interest_income:          {statement: IS, period: duration, unit: money, sign: positive, required: false}
+  IS.interest_net:             {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.other_nonoperating:       {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.pretax_income:            {statement: IS, period: duration, unit: money, sign: signed, required: true}
+  IS.income_tax:               {statement: IS, period: duration, unit: money, sign: expense_positive, required: true}
+  IS.income_continuing_ops:    {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.discontinued_ops:         {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.net_income_incl_nci:      {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.net_income_nci:           {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.net_income:               {statement: IS, period: duration, unit: money, sign: signed, required: true}
+  IS.net_income_common:        {statement: IS, period: duration, unit: money, sign: signed, required: false}
+  IS.eps_basic:                {statement: IS, period: duration, unit: per_share, sign: signed, required: true}
+  IS.eps_diluted:              {statement: IS, period: duration, unit: per_share, sign: signed, required: true}
+  IS.shares_basic:             {statement: IS, period: duration, unit: shares, sign: positive, required: true}
+  IS.shares_diluted:           {statement: IS, period: duration, unit: shares, sign: positive, required: true}
+  IS.dividends_per_share:      {statement: IS, period: duration, unit: per_share, sign: positive, required: false}
+
+  # ---------------------------------------------------------------- balance sheet
+  BS.cash:                     {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_assets, required: true}
+  BS.short_term_investments:   {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_assets, required: false}
+  BS.receivables:              {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_assets, required: true}
+  BS.inventory:                {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_assets, required: false}
+  BS.other_current_assets:     {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_assets, required: false}
+  BS.total_current_assets:     {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: true}
+  BS.ppe_net:                  {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: true}
+  BS.operating_lease_rou:      {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.goodwill:                 {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.intangibles:              {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.long_term_investments:    {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.deferred_tax_assets:      {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.other_noncurrent_assets:  {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_assets, required: false}
+  BS.total_assets:             {statement: BS, period: instant, unit: money, sign: positive, required: true}
+  BS.accounts_payable:         {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_liabilities, required: true}
+  BS.accrued_liabilities:      {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_liabilities, required: false}
+  BS.short_term_debt:          {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_liabilities, required: false}
+  BS.operating_lease_liab_current: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_liabilities, required: false}
+  BS.deferred_revenue_current: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_current_liabilities, required: false}
+  BS.total_current_liabilities: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: true}
+  BS.long_term_debt:           {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: true}
+  BS.operating_lease_liab_noncurrent: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: false}
+  BS.deferred_tax_liabilities: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: false}
+  BS.other_noncurrent_liabilities: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: false}
+  BS.total_liabilities:        {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities_and_equity, required: true}
+  BS.preferred_stock:          {statement: BS, period: instant, unit: money, sign: positive, required: false}
+  BS.common_stock_apic:        {statement: BS, period: instant, unit: money, sign: positive, required: false}
+  BS.retained_earnings:        {statement: BS, period: instant, unit: money, sign: signed, required: false}
+  BS.treasury_stock:           {statement: BS, period: instant, unit: money, sign: positive, required: false}
+  BS.aoci:                     {statement: BS, period: instant, unit: money, sign: signed, required: false}
+  BS.equity_parent:            {statement: BS, period: instant, unit: money, sign: signed, parent: BS.equity_total, required: true}
+  BS.nci:                      {statement: BS, period: instant, unit: money, sign: signed, parent: BS.equity_total, required: false}
+  BS.equity_total:             {statement: BS, period: instant, unit: money, sign: signed, parent: BS.total_liabilities_and_equity, required: false, complete: true}
+  BS.total_liabilities_and_equity: {statement: BS, period: instant, unit: money, sign: positive, required: true, complete: true}
+  BS.shares_outstanding:       {statement: BS, period: instant, unit: shares, sign: positive, required: false}
+
+  # ---------------------------------------------------------------- cash flow statement
+  CF.net_income:               {statement: CF, period: duration, unit: money, sign: signed, parent: CF.cfo, required: false}
+  CF.dna:                      {statement: CF, period: duration, unit: money, sign: positive, parent: CF.cfo, required: true}
+  CF.sbc:                      {statement: CF, period: duration, unit: money, sign: positive, parent: CF.cfo, required: true}
+  CF.deferred_tax:             {statement: CF, period: duration, unit: money, sign: signed, parent: CF.cfo, required: false}
+  CF.cfo:                      {statement: CF, period: duration, unit: money, sign: signed, parent: CF.net_change_cash, required: true}
+  CF.capex:                    {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cfi, rollup: minus, required: true}
+  CF.acquisitions:             {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cfi, rollup: minus, required: false}
+  CF.purchases_investments:    {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cfi, rollup: minus, required: false}
+  CF.sales_investments:        {statement: CF, period: duration, unit: money, sign: positive, parent: CF.cfi, required: false}
+  CF.cfi:                      {statement: CF, period: duration, unit: money, sign: signed, parent: CF.net_change_cash, required: true}
+  CF.debt_issued:              {statement: CF, period: duration, unit: money, sign: positive, parent: CF.cff, required: false}
+  CF.debt_repaid:              {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cff, rollup: minus, required: false}
+  CF.stock_issued:             {statement: CF, period: duration, unit: money, sign: positive, parent: CF.cff, required: false}
+  CF.buybacks:                 {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cff, rollup: minus, required: false}
+  CF.dividends:                {statement: CF, period: duration, unit: money, sign: outflow_positive, parent: CF.cff, rollup: minus, required: false}
+  CF.cff:                      {statement: CF, period: duration, unit: money, sign: signed, parent: CF.net_change_cash, required: true}
+  CF.fx_effect:                {statement: CF, period: duration, unit: money, sign: signed, parent: CF.net_change_cash, required: false}
+  CF.net_change_cash:          {statement: CF, period: duration, unit: money, sign: signed, required: true, complete: true}
+  CF.cash_end:                 {statement: CF, period: instant, unit: money, sign: positive, required: false}
+  CF.interest_paid:            {statement: CF, period: duration, unit: money, sign: positive, required: false}
+  CF.taxes_paid:               {statement: CF, period: duration, unit: money, sign: positive, required: false}

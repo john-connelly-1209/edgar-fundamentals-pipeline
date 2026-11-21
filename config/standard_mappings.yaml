@@ -1,0 +1,266 @@
+# Deterministic us-gaap tag -> canonical line mappings (Stage 5).
+#
+# Precedence rules:
+#  1. Only non-dimensional facts are mapped (a segment value is not the total).
+#  2. Within one filing and one period, the first candidate tag that the filing
+#     reports wins.
+#  3. If a lower-ranked candidate in the same filing and period carries a
+#     DIFFERENT value, the line is flagged as a conflict (recorded in
+#     mapping_conflicts and on the canonical row). It is never silently chosen.
+#     Equal values are not conflicts: filers often tag the same total twice.
+#  4. Candidates are alternatives for the same concept (e.g. a tag renamed between
+#     taxonomy years), never different concepts: net income incl. and excl. NCI are
+#     separate lines, and a component (e.g. goods-only revenue) is never a
+#     candidate for the total. A tag may feed more than one line only when the
+#     same reported number belongs on both (EPS "basic and diluted", net income
+#     on the IS and at the top of the CF); within a line it appears once.
+#  5. The unit must match the line's unit kind (USD, USD/shares, shares).
+#
+# Taxonomy: us-gaap unless the candidate is written `dei:Tag`.
+
+mappings:
+  IS.revenue:
+    - Revenues
+    - RevenueFromContractWithCustomerExcludingAssessedTax
+    - RevenueFromContractWithCustomerIncludingAssessedTax
+    - SalesRevenueNet
+    - RevenuesNetOfInterestExpense
+  IS.cogs:
+    - CostOfRevenue
+    - CostOfGoodsAndServicesSold
+    - CostOfGoodsSold
+    - CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization
+  IS.gross_profit:
+    - GrossProfit
+  IS.rnd:
+    - ResearchAndDevelopmentExpense
+    - ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost
+  IS.sga:
+    - SellingGeneralAndAdministrativeExpense
+  IS.selling_marketing:
+    - SellingAndMarketingExpense
+    - MarketingAndAdvertisingExpense
+  IS.general_admin:
+    - GeneralAndAdministrativeExpense
+  IS.dna:
+    - DepreciationDepletionAndAmortization
+    - DepreciationAndAmortization
+  IS.amortization_intangibles:
+    - AmortizationOfIntangibleAssets
+  IS.restructuring:
+    - RestructuringCharges
+    - RestructuringSettlementAndImpairmentProvisions
+  IS.impairment_goodwill:
+    - GoodwillImpairmentLoss
+  IS.total_opex:
+    - OperatingExpenses
+  IS.costs_and_expenses:
+    - CostsAndExpenses
+  IS.operating_income:
+    - OperatingIncomeLoss
+  IS.interest_expense:
+    - InterestExpense
+    - InterestExpenseNonoperating
+    - InterestExpenseDebt
+    - InterestAndDebtExpense
+  IS.interest_income:
+    - InvestmentIncomeInterest
+    - InterestIncomeOther
+    - InvestmentIncomeInterestAndDividend
+  IS.interest_net:
+    - InterestIncomeExpenseNonoperatingNet
+    - InterestIncomeExpenseNet
+  IS.other_nonoperating:
+    - OtherNonoperatingIncomeExpense
+    - NonoperatingIncomeExpense
+  IS.pretax_income:
+    - IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest
+    - IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments
+  IS.income_tax:
+    - IncomeTaxExpenseBenefit
+  IS.income_continuing_ops:
+    - IncomeLossFromContinuingOperations
+  IS.discontinued_ops:
+    - IncomeLossFromDiscontinuedOperationsNetOfTax
+    - IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity
+  IS.net_income_incl_nci:
+    - ProfitLoss
+  IS.net_income_nci:
+    - NetIncomeLossAttributableToNoncontrollingInterest
+  IS.net_income:
+    - NetIncomeLoss
+  IS.net_income_common:
+    - NetIncomeLossAvailableToCommonStockholdersBasic
+  IS.eps_basic:
+    - EarningsPerShareBasic
+    - EarningsPerShareBasicAndDiluted
+  IS.eps_diluted:
+    - EarningsPerShareDiluted
+    - EarningsPerShareBasicAndDiluted
+  IS.shares_basic:
+    - WeightedAverageNumberOfSharesOutstandingBasic
+    - WeightedAverageNumberOfShareOutstandingBasicAndDiluted
+  IS.shares_diluted:
+    - WeightedAverageNumberOfDilutedSharesOutstanding
+    - WeightedAverageNumberOfShareOutstandingBasicAndDiluted
+  IS.dividends_per_share:
+    - CommonStockDividendsPerShareDeclared
+    - CommonStockDividendsPerShareCashPaid
+
+  BS.cash:
+    - CashAndCashEquivalentsAtCarryingValue
+    - Cash
+  BS.short_term_investments:
+    - ShortTermInvestments
+    - MarketableSecuritiesCurrent
+    - AvailableForSaleSecuritiesDebtSecuritiesCurrent
+  BS.receivables:
+    - AccountsReceivableNetCurrent
+    - ReceivablesNetCurrent
+    - AccountsNotesAndLoansReceivableNetCurrent
+  BS.inventory:
+    - InventoryNet
+  BS.other_current_assets:
+    - OtherAssetsCurrent
+    - PrepaidExpenseAndOtherAssetsCurrent
+  BS.total_current_assets:
+    - AssetsCurrent
+  BS.ppe_net:
+    - PropertyPlantAndEquipmentNet
+    - PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization
+  BS.operating_lease_rou:
+    - OperatingLeaseRightOfUseAsset
+  BS.goodwill:
+    - Goodwill
+  BS.intangibles:
+    - IntangibleAssetsNetExcludingGoodwill
+    - FiniteLivedIntangibleAssetsNet
+  BS.long_term_investments:
+    - LongTermInvestments
+    - MarketableSecuritiesNoncurrent
+    - AvailableForSaleSecuritiesDebtSecuritiesNoncurrent
+  BS.deferred_tax_assets:
+    - DeferredIncomeTaxAssetsNet
+    - DeferredTaxAssetsNetNoncurrent
+  BS.other_noncurrent_assets:
+    - OtherAssetsNoncurrent
+  BS.total_assets:
+    - Assets
+  BS.accounts_payable:
+    - AccountsPayableCurrent
+  BS.accrued_liabilities:
+    - AccruedLiabilitiesCurrent
+    - OtherAccruedLiabilitiesCurrent
+  BS.short_term_debt:
+    # DebtCurrent is the total; the others are components (a filing that reports
+    # only components gets the highest-ranked one, and any disagreement is flagged)
+    - DebtCurrent
+    - LongTermDebtCurrent
+    - ShortTermBorrowings
+    - CommercialPaper
+  BS.operating_lease_liab_current:
+    - OperatingLeaseLiabilityCurrent
+  BS.deferred_revenue_current:
+    - ContractWithCustomerLiabilityCurrent
+    - DeferredRevenueCurrent
+  BS.total_current_liabilities:
+    - LiabilitiesCurrent
+  BS.long_term_debt:
+    - LongTermDebtNoncurrent
+    - LongTermDebtAndCapitalLeaseObligations
+  BS.operating_lease_liab_noncurrent:
+    - OperatingLeaseLiabilityNoncurrent
+  BS.deferred_tax_liabilities:
+    - DeferredIncomeTaxLiabilitiesNet
+    - DeferredTaxLiabilitiesNoncurrent
+  BS.other_noncurrent_liabilities:
+    - OtherLiabilitiesNoncurrent
+  BS.total_liabilities:
+    - Liabilities
+  BS.preferred_stock:
+    - PreferredStockValue
+  BS.common_stock_apic:
+    - CommonStocksIncludingAdditionalPaidInCapital
+    - AdditionalPaidInCapitalCommonStock
+    - AdditionalPaidInCapital
+  BS.retained_earnings:
+    - RetainedEarningsAccumulatedDeficit
+  BS.treasury_stock:
+    - TreasuryStockValue
+    - TreasuryStockCommonValue
+  BS.aoci:
+    - AccumulatedOtherComprehensiveIncomeLossNetOfTax
+  BS.equity_parent:
+    - StockholdersEquity
+  BS.nci:
+    - MinorityInterest
+  BS.equity_total:
+    - StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
+  BS.total_liabilities_and_equity:
+    - LiabilitiesAndStockholdersEquity
+  BS.shares_outstanding:
+    - CommonStockSharesOutstanding
+    - dei:EntityCommonStockSharesOutstanding
+
+  CF.net_income:
+    - ProfitLoss
+    - NetIncomeLoss
+  CF.dna:
+    - DepreciationDepletionAndAmortization
+    - DepreciationAmortizationAndAccretionNet
+    - DepreciationAndAmortization
+  CF.sbc:
+    - ShareBasedCompensation
+    - AllocatedShareBasedCompensationExpense
+  CF.deferred_tax:
+    - DeferredIncomeTaxExpenseBenefit
+    - DeferredIncomeTaxesAndTaxCredits
+  CF.cfo:
+    - NetCashProvidedByUsedInOperatingActivities
+    - NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
+  CF.capex:
+    - PaymentsToAcquirePropertyPlantAndEquipment
+    - PaymentsToAcquireProductiveAssets
+  CF.acquisitions:
+    - PaymentsToAcquireBusinessesNetOfCashAcquired
+  CF.purchases_investments:
+    - PaymentsToAcquireInvestments
+    - PaymentsToAcquireAvailableForSaleSecuritiesDebt
+    - PaymentsToAcquireMarketableSecurities
+  CF.sales_investments:
+    - ProceedsFromSaleMaturityAndCollectionsOfInvestments
+    - ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities
+  CF.cfi:
+    - NetCashProvidedByUsedInInvestingActivities
+    - NetCashProvidedByUsedInInvestingActivitiesContinuingOperations
+  CF.debt_issued:
+    - ProceedsFromIssuanceOfLongTermDebt
+    - ProceedsFromIssuanceOfDebt
+  CF.debt_repaid:
+    - RepaymentsOfLongTermDebt
+    - RepaymentsOfDebt
+  CF.stock_issued:
+    - ProceedsFromIssuanceOfCommonStock
+  CF.buybacks:
+    - PaymentsForRepurchaseOfCommonStock
+  CF.dividends:
+    - PaymentsOfDividendsCommonStock
+    - PaymentsOfDividends
+  CF.cff:
+    - NetCashProvidedByUsedInFinancingActivities
+    - NetCashProvidedByUsedInFinancingActivitiesContinuingOperations
+  CF.fx_effect:
+    - EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
+    - EffectOfExchangeRateOnCashAndCashEquivalents
+  CF.net_change_cash:
+    - CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect
+    - CashAndCashEquivalentsPeriodIncreaseDecrease
+  CF.cash_end:
+    - CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
+    - CashAndCashEquivalentsAtCarryingValue
+  CF.interest_paid:
+    - InterestPaidNet
+    - InterestPaid
+  CF.taxes_paid:
+    - IncomeTaxesPaidNet
+    - IncomeTaxesPaid

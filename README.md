@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. **The next stage is Stage 5.** Its code, and the code for Stages 6-8, is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`; its decisions are awaiting the human). **The next stage is Stage 6.** The code for Stages 6-8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
