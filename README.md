@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`; its decisions are awaiting the human). **The next stage is Stage 6.** The code for Stages 6-8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. **The next stage is Stage 6.** The code for Stages 6-8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -107,6 +107,9 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D15 | Stage 4 | Predecessor/successor approach for XOM | **Approved.** Successor CIK 0002115436 is linked in `config/cik_links.csv` (evidence: 8-K12B 0001193125-26-291990, a Rule 12g-3 successor registrant after a New Jersey-to-Texas redomiciliation merger effective 2026-07-01). It is ingested as a linked CIK, not a Tier 1 member; entity queries use `PointInTime.as_of_entity(entity_ciks(cik, load_links()), D)`. XOM remains one Tier 1 member. (Corrects D7: it was a redomiciliation, and XOM data under 0000034088 runs through Q2 2026.) |
 | D16 | Stage 4 | GVA FY2020 revenue changes in the 2022 10-K and changes back in 2023 | **OK to leave for Stage 7** identity/exception review. Store it as filed. |
 | D17 | Stage 3 | 85 companyfacts-vs-filing conflicts on rates and par values (e.g. 0.038 vs 0.03803; none in USD) | **Keep the companyfacts value** (already stored; append-only). The filing's value is not stored for these fact_ids. |
+| D18 | Stage 5 | Filings that report only components of a line (e.g. `LongTermDebtCurrent` + `CommercialPaper`, no `DebtCurrent`) | Stage 5 stays rank-only. Add a "sum of components when the total is absent" rule in Stage 9 or 10: `mapping_source = rule`, component fact_ids in `derivation_inputs`. |
+| D19 | Stage 5 | Low `IS.sga` (66%) and `BS.total_liabilities` (69%) coverage | Don't compute them in Stage 5. Stage 9 LLM mapper, plus a later `rule` mapping (e.g. total liabilities = total L+E − total equity − mezzanine, all inputs from the same filing). |
+| D20 | Stage 5 | `IS.other_nonoperating` ranks `OtherNonoperatingIncomeExpense` above `NonoperatingIncomeExpense` | Keep it as is. |
 
 #### Handoff (2026-11-20): how to pick up from here
 

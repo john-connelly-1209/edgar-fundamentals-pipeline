@@ -119,3 +119,8 @@ BS.intangibles: chosen IntangibleAssetsNetExcludingGoodwill = 25,700,000,000; ot
 
 ## Proposed next step
 Stage 6: run `python -m fundamentals.derive` (Q4 derivation, de-cumulating YTD amounts, TTM, and point-in-time `filed_at` on derived values) on the real store. Then STOP and wait for approval.
+
+## Human decisions (2026-11-20)
+1. Component-only filings: **approved**. Stage 5 stays rank-only. Add a "sum of components when the total is absent" rule in Stage 9 or 10, with `mapping_source = rule` and each component's fact_id in `derivation_inputs` (README D18).
+2. SG&A and total liabilities gaps: **approved**. Not computed in Stage 5. Leave them to the Stage 9 LLM mapper plus a later `rule` mapping, for example total liabilities = total L+E − total equity − mezzanine, with all inputs from the same filing (README D19).
+3. `IS.other_nonoperating` precedence: **approved**. Keep `OtherNonoperatingIncomeExpense` above `NonoperatingIncomeExpense` (README D20).
