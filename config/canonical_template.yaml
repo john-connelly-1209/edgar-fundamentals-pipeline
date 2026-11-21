@@ -82,6 +82,9 @@ lines:
   BS.deferred_tax_liabilities: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: false}
   BS.other_noncurrent_liabilities: {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities, required: false}
   BS.total_liabilities:        {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities_and_equity, required: true}
+  # mezzanine equity (redeemable preferred / redeemable NCI), presented between
+  # liabilities and equity; an absent line means none (README D24)
+  BS.temporary_equity:         {statement: BS, period: instant, unit: money, sign: positive, parent: BS.total_liabilities_and_equity, required: false}
   BS.preferred_stock:          {statement: BS, period: instant, unit: money, sign: positive, required: false}
   BS.common_stock_apic:        {statement: BS, period: instant, unit: money, sign: positive, required: false}
   BS.retained_earnings:        {statement: BS, period: instant, unit: money, sign: signed, required: false}

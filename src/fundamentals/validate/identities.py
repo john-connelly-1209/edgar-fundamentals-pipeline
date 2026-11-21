@@ -94,6 +94,9 @@ class V:
     mixed_basis: bool = False
 
 
+TEMP_INSIDE = "temporary (mezzanine) equity already within the tagged totals"
+
+
 def unit_of(values: list[Decimal]) -> Decimal:
     """Finest presentation unit shared by the operands (1, 10, ..., 10^6)."""
     k = 6
@@ -126,26 +129,29 @@ class Validator:
             if x.complete
         }
 
-    def compare(self, out, ctx, name, expected, actual_parts, note=None, alt=None):
+    def compare(self, out, ctx, name, expected, actual_parts, note=None, alt=None,
+                alt_notes=None):  # fmt: skip
         """Append one result. `actual_parts` are (sign, V); `alt` = other acceptable
-        actual_parts lists (the first that matches wins)."""
+        actual_parts lists (the first that matches wins); `alt_notes[i]` replaces
+        `note` when alternative i is the one that matched."""
         options = [actual_parts] + (alt or [])
+        notes = [note] + list(alt_notes or [None] * len(alt or []))
         best = None
-        for parts in options:
+        for i, parts in enumerate(options):
             if expected is None or any(p is None for _, p in parts):
                 continue
             actual = sum((s * p.value for s, p in parts), Decimal(0))
             used = [expected, *(p for _, p in parts)]
             tol = unit_of([u.value for u in used]) * self.tol_units
             diff = actual - expected.value
-            cand = (abs(diff) <= tol, actual, diff, tol, used)
+            cand = (abs(diff) <= tol, actual, diff, tol, used, notes[i] if i else note)
             if best is None or (cand[0] and not best[0]):
                 best = cand
             if cand[0]:
                 break
         if best is None:
             return  # an operand is missing: not evaluated
-        passed, actual, diff, tol, used = best
+        passed, actual, diff, tol, used, note = best
         last = max(used, key=lambda u: (u.filed_at, u.accession))
         out.append(
             {
@@ -172,13 +178,24 @@ class Validator:
         bs = ctx["fiscal_period"] != "Q4"  # Q4's balance sheet is the FY one
         if bs and inst:
             eq = inst.get("BS.equity_total")
+            # mezzanine equity sits between liabilities and equity; absent = none (D24)
+            temp = [(1, inst["BS.temporary_equity"])] if inst.get("BS.temporary_equity") else []
             eq_alt = [(1, inst.get("BS.total_liabilities")), (1, inst.get("BS.equity_parent"))]
             if inst.get("BS.nci"):
                 eq_alt.append((1, inst["BS.nci"]))
             if inst.get("BS.total_liabilities"):
+                # Some filers' tagged totals already contain the mezzanine amount
+                # (GE, CVX): accept the balance with it counted exactly once.
+                alt = [eq_alt + temp]
+                alt_notes = ["incl. temporary (mezzanine) equity" if temp else None]
+                if temp:
+                    alt += [[(1, inst.get("BS.total_liabilities")), (1, eq)], eq_alt]
+                    alt_notes += [TEMP_INSIDE] * 2
                 self.compare(
                     out, ctx, "bs_balance", inst.get("BS.total_assets"),
-                    [(1, inst.get("BS.total_liabilities")), (1, eq)], alt=[eq_alt],
+                    [(1, inst.get("BS.total_liabilities")), (1, eq), *temp],
+                    note="incl. temporary (mezzanine) equity" if temp else None,
+                    alt=alt, alt_notes=alt_notes,
                 )  # fmt: skip
             else:
                 self.compare(
@@ -194,14 +211,24 @@ class Validator:
                 # an absent NCI line means zero NCI; require the other children
                 if parent == "BS.equity_total":
                     parts = present if inst.get("BS.equity_parent") else parts
-                if parent == "BS.total_liabilities_and_equity" and eq is None:
-                    parts = [
-                        (1, inst.get("BS.total_liabilities")),
-                        (1, inst.get("BS.equity_parent")),
-                    ]
-                    if inst.get("BS.nci"):
-                        parts.append((1, inst["BS.nci"]))
-                self.compare(out, ctx, f"subtotal:{parent}", inst.get(parent), parts)
+                if parent == "BS.total_liabilities_and_equity":
+                    # an absent temporary-equity line means none (D24)
+                    parts = [(s, p) for (c, s), (_, p) in zip(children, parts, strict=True)
+                             if c != "BS.temporary_equity" or p is not None]  # fmt: skip
+                    if eq is None:
+                        parts = [
+                            (1, inst.get("BS.total_liabilities")),
+                            (1, inst.get("BS.equity_parent")),
+                            *temp,
+                        ]
+                        if inst.get("BS.nci"):
+                            parts.append((1, inst["BS.nci"]))
+                alt, alt_notes = [], []
+                if parent == "BS.total_liabilities_and_equity" and temp:
+                    alt = [[x for x in parts if x not in temp]]
+                    alt_notes = [TEMP_INSIDE]
+                self.compare(out, ctx, f"subtotal:{parent}", inst.get(parent), parts,
+                             alt=alt, alt_notes=alt_notes)  # fmt: skip
             if inst.get("CF.cash_end") and inst.get("BS.cash"):
                 cf, b = inst["CF.cash_end"], inst["BS.cash"]
                 self.compare(out, ctx, "cash_cf_bs", b, [(1, cf)])

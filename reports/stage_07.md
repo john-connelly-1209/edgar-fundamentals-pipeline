@@ -3,7 +3,7 @@
 ## Status
 PASS (2026-11-20). The validator ran on every Tier 1 company-period of `facts_periods`: 51/51 companies and 3,836 company-periods. 3,829 of the periods had at least one check with all operands present.
 
-**Exception-rate baseline: 30.2%** of company-periods have at least one failure (fiscal years only: 29.9%). The stage sets no threshold; this is the baseline for Stages 9–10.
+**Exception-rate baseline: 28.2%** of company-periods have at least one failure (1,080 of 3,829; fiscal years only: 27.7%). That is after the approved mezzanine-equity change (README D24, see "Rework after human decisions"). Before D24 it was 30.2%. The stage sets no threshold; per README D25 this is the official baseline for Stages 9–10.
 
 During this stage I found and fixed a **Stage 6 bug**: COST had no Q2–Q4 or TTM values. The fix and the Stage 6 rerun are described under "Changes to earlier stages".
 
@@ -38,39 +38,44 @@ During this stage I found and fixed a **Stage 6 bug**: COST had no Q2–Q4 or TT
 | Unit tests: synthetic statements that pass and that fail each check | pass | 17/17 | ✅ |
 | Runs on all Tier 1 companies | 51/51 | 51/51 | ✅ |
 | Runs on 100% of Tier 1 periods | 100% | 3,836 / 3,836 company-periods processed; 3,829 (99.8%) had at least one evaluable check (the 7 without are below) | ✅ |
-| Exception rate reported | reported | **30.2%** (1,156 of 3,829); fiscal years 29.9% | ✅ |
-| Rerun is idempotent (exceptions) | 0 new | 2nd run: 1,661 failures, **0 new exceptions** | ✅ |
+| Exception rate reported | reported | **28.2%** (1,080 of 3,829); fiscal years 27.7% (before D24: 30.2%) | ✅ |
+| Rerun is idempotent (exceptions) | 0 new | the rerun with unchanged inputs: **0 new exceptions** (before D24 and again after it) | ✅ |
+| D24 introduces no regressions | 0 checks pass→fail | **0**; 102 `bs_balance` and 103 L&E-subtotal checks fail→pass | ✅ |
 | `facts_raw` untouched | verifies | `verify()` = [] | ✅ |
 
-Test suite: **180 passed, 0 failed, 0 skipped** (full suite, including live). `ruff check` and `ruff format --check` are clean.
+Test suite: **182 passed, 0 failed, 0 skipped** (full suite, including live). `ruff check` and `ruff format --check` are clean.
 
 ### Pass rate per check (`reports/stage_07_pass_rates.csv`)
+Final figures, after D24 (before D24: `bs_balance` 207 failed, 93.16%; subtotal 866 failed, 87.87%; L&E subtotal 213 failed, 89.7%).
+
 | Check | Evaluated | Failed | Pass % | Failed, operands from >1 filing | Failed, mixed-basis operand (D21) |
 |---|---|---|---|---|---|
-| bs_balance | 3,028 | 207 | 93.16 | 77 | 0 |
+| bs_balance | 3,028 | 105 | 96.53 | 73 | 0 |
 | cash_cf_bs | 2,830 | 3 | 99.89 | 3 | 0 |
 | cash_rollforward | 3,414 | 279 | 91.83 | 272 | 46 |
 | gross_profit | 1,962 | 207 | 89.45 | 180 | 80 |
 | net_income_is_cf | 3,759 | 92 | 97.55 | 81 | 84 |
 | quarterly_sum | 19,752 | 7 | 99.96 | 7 | 3 |
-| subtotal (all 3 parents) | 7,138 | 866 | 87.87 | 276 | 87 |
+| subtotal (all 3 parents) | 7,138 | 763 | 89.31 | 271 | 87 |
 | — subtotal: BS.equity_total | 1,468 | 65 | 95.6 | | |
-| — subtotal: BS.total_liabilities_and_equity | 2,074 | 213 | 89.7 | | |
+| — subtotal: BS.total_liabilities_and_equity | 2,074 | 110 | 94.7 | | |
 | — subtotal: CF.net_change_cash | 3,596 | 588 | 83.6 | | |
 
 ### Top failing companies (`reports/stage_07_companies.csv`)
 | Company | Pass rate | Checks | Failed |
 |---|---|---|---|
-| GE | 80.1% | 860 | 171 |
-| PLUG | 81.6% | 816 | 150 |
+| GE | 82.1% | 860 | 154 |
+| PLUG | 84.8% | 816 | 124 |
 | CAT | 86.5% | 895 | 121 |
-| DE | 86.5% | 1,007 | 136 |
 | ABT | 90.1% | 934 | 92 |
-| ALRM | 90.5% | 590 | 56 |
-| KHC | 90.5% | 698 | 66 |
 | UCTT | 92.1% | 802 | 63 |
+| DE | 92.3% | 1,007 | 78 |
 | HON | 93.3% | 978 | 66 |
 | LNN | 93.5% | 888 | 58 |
+| ORCL | 94.4% | 931 | 52 |
+| ATVI | 94.9% | 727 | 37 |
+
+(Before D24, ALRM at 90.5% and KHC at 90.5% were in the top 10; mezzanine equity explained their balance-sheet failures.)
 
 GE (divestitures and recasts), PLUG (restatements) and KHC (restatement) are expected among the worst. CAT and DE have large financial-services subsidiaries whose balance-sheet and cash-flow structure the template doesn't model.
 
@@ -90,7 +95,7 @@ cik         period_end   expected (assets)  actual (L + E)    diff
 ```
 
 ## Issues and edge cases found
-- **`bs_balance`: mezzanine equity is the main cause.** For **105 of the 207** failures, the difference exactly matches a temporary-equity or redeemable-NCI tag the filer reported at that date (`TemporaryEquityCarryingAmount…`, `RedeemableNoncontrollingInterestEquityCarryingAmount`, `MinorityInterest`). The template has no mezzanine-equity line. This is a mapping/template gap, not a data error.
+- **`bs_balance` before D24: mezzanine equity was the main cause.** For **105 of the 207** failures, the difference exactly matches a temporary-equity or redeemable-NCI tag the filer reported at that date (`TemporaryEquityCarryingAmount…`, `RedeemableNoncontrollingInterestEquityCarryingAmount`, `MinorityInterest`). The template has no mezzanine-equity line. This is a mapping/template gap, not a data error.
 - **`subtotal:CF.net_change_cash` (588 failures, 468 of them in quarters):** this one is not fully diagnosed.
   - Discontinued-operations cash flows explain only 8 exactly.
   - Visible causes: an unmapped FX line (MSFT FY2022: the 141M diff is the FX effect, the known MSFT gap), filers whose CFO/CFI/CFF lines map to a lower-ranked "continuing operations" tag in some periods, and quarter values derived from YTD lines that were tagged inconsistently.
@@ -125,10 +130,42 @@ cik         period_end   expected (assets)  actual (L + E)    diff
 - **Stage 5 output used here:** the validator's subtotal checks use the template's `complete: true` flag on parents (`config/canonical_template.yaml`, Stage 5). Only `BS.equity_total`, `BS.total_liabilities_and_equity`, `CF.net_change_cash` and `IS.gross_profit` are marked complete. Other parents (opex, current assets, …) are not checked, because filers add their own children.
 - **`exceptions` table reset once during this stage.** The first Stage 7 run, made before the COST fix, wrote 1,656 exceptions from the faulty Stage 6 data. All were `open`, with no resolver, so no human input was lost. I deleted that table and rebuilt it from the fixed data. From now on the table is only added to.
 
+## Rework after human decisions (2026-11-20)
+- **D24, mezzanine equity.** A new template line, `BS.temporary_equity` (parent `BS.total_liabilities_and_equity`, not required). Candidate tags, in rank order:
+  1. `TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests` (the total)
+  2. `TemporaryEquityCarryingAmountAttributableToParent`
+  3. `RedeemableNoncontrollingInterestEquityCarryingAmount`
+
+  It has 328 latest values across 12 companies, and 10 component conflicts were flagged (D18 applies). In the validator:
+  - `bs_balance` and the L&E subtotal now include the line; an absent line means none.
+  - **First attempt:** requiring the line to be added always made 32 + 32 checks that used to pass fail, at GE and CVX. Their tagged total liabilities or equity already contain the mezzanine amount, so it was being counted twice.
+  - **Final rule:** a balance passes when the mezzanine amount is counted exactly once, either as a separate line or inside the tagged totals. The result note says which (123 passing checks "incl. temporary (mezzanine) equity", 64 "already within the tagged totals"). This doesn't loosen the check: a balance that is off by any other amount still fails.
+  - **Comparison with the pre-D24 results, check by check:** 0 checks went from pass to fail; 102 `bs_balance` and 103 L&E-subtotal checks went from fail to pass.
+  - New tests: `test_temporary_equity_is_part_of_the_balance` and `test_temporary_equity_already_inside_the_totals_is_counted_once` (19 validator tests in total).
+  - **Stages 5–7 rerun on the real store:**
+    - Stage 5: 248,923 canonical rows; 17,515 disagreeing groups, all flagged, **0 silent**; median coverage unchanged at 92.7% / 93.3%.
+    - Stage 6: 304,323 rows; 0 sum failures; 0 arithmetic mismatches; Q4 vs. release 10/11.
+    - Stage 7: exception rate **28.2%**.
+- **D25, baseline:** the official baseline is the Stage 7 all-period exception rate, now 28.2% after D24, with the per-check pass rates as secondary baselines. The recommendation said 30.2%; that was the rate before D24, and the D24 change you approved lowered it. Override this if you want 30.2% kept.
+- **D26, CAT/DE:** they stay in Tier 1. Their structural failures are the expected `needs_review` load in Stage 10.
+- **Open exceptions that now pass:** 269 of the 1,729 open exceptions are for checks that pass in the latest run.
+  - 205 were fixed by D24.
+  - 64 were created by the intermediate double-counting run above.
+
+  The `exceptions` table is only added to, so they stay `open`. See the new decision below.
+
 ## Decisions needing human input
+1. **Open exceptions whose check now passes (269).** Recommendation: in Stage 10, before the resolver runs, mark them `auto_resolved` with evidence "check passes in validation run <run_id>" and `resolver = rule`. Don't delete them. Until then the Stage 7 exception rate is computed from `validation_results`, not from open exceptions, so the baseline is not affected.
+
+## Earlier decisions (answered 2026-11-20, see README D24–D26)
 1. **Mezzanine equity:** 105 of the 207 balance-sheet failures are explained exactly. Recommendation: add a `BS.temporary_equity` line to the template (tags `TemporaryEquityCarryingAmount…`, `RedeemableNoncontrollingInterestEquityCarryingAmount`). Include it in `bs_balance` and the L&E subtotal. This is a Stage 5 config change, re-run through Stages 5–7. Alternatively, defer it to Stage 9 as a mapping gap.
 2. **The exception baseline to measure Stages 9–10 against.** Recommendation: use **30.2% of company-periods** (all periods) as the official baseline, with the per-check pass rates above as secondary baselines.
 3. **CAT/DE financial-services subsidiaries.** Recommendation: keep them in Tier 1 (D3), and treat their structural failures as the expected "needs_review" load in Stage 10, rather than adding industry templates now (Gate C).
+
+## Human decisions (2026-11-20)
+1. Mezzanine equity line: **approved, done** (README D24).
+2. Baseline: **approved** (README D25: 28.2% after D24).
+3. CAT/DE stay in Tier 1: **approved** (README D26).
 
 ## Proposed next step
 Stage 8: the ground-truth evaluation harness (code is written). Run its synthetic-data validation and generate blank transcription templates for the 15–20 companies you choose. **You must transcribe the values; Claude Code must not fill them.** Then STOP and wait for approval.

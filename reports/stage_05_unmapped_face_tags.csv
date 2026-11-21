@@ -782,7 +782,6 @@ DE,0000315189,0001104659-25-122321,us-gaap,ProceedsFromRepaymentsOfShortTermDebt
 DE,0000315189,0001104659-25-122321,us-gaap,ProceedsFromSaleAndMaturityOfMarketableSecurities
 DE,0000315189,0001104659-25-122321,us-gaap,PropertySubjectToOrAvailableForOperatingLeaseNet
 DE,0000315189,0001104659-25-122321,us-gaap,ProvisionForLoanLeaseAndOtherLosses
-DE,0000315189,0001104659-25-122321,us-gaap,RedeemableNoncontrollingInterestEquityCarryingAmount
 DE,0000315189,0001104659-25-122321,us-gaap,RepaymentOfNotesReceivableFromRelatedParties
 DE,0000315189,0001104659-25-122321,us-gaap,RepaymentsOfDebtMaturingInMoreThanThreeMonths
 DE,0000315189,0001104659-25-122321,us-gaap,RestrictedCashAndCashEquivalents
@@ -792,7 +791,6 @@ DE,0000315189,0001104659-25-122321,us-gaap,SecuredDebt
 DE,0000315189,0001104659-25-122321,us-gaap,StatementOfFinancialPositionAbstract
 DE,0000315189,0001104659-25-122321,us-gaap,StatementOfIncomeAndComprehensiveIncomeAbstract
 DE,0000315189,0001104659-25-122321,us-gaap,StockholdersEquityIncludingPortionAttributableToNoncontrollingInterestAbstract
-DE,0000315189,0001104659-25-122321,us-gaap,TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests
 DE,0000315189,0001104659-25-122321,us-gaap,TemporaryEquityForeignCurrencyTranslationAdjustments
 DE,0000315189,0001104659-25-122321,us-gaap,TemporaryEquityNetIncome
 DE,0000315189,0001104659-25-122321,us-gaap,TemporaryEquityOtherChanges
@@ -901,7 +899,6 @@ WMT,0000104169,0000104169-26-000055,us-gaap,ProceedsFromRepaymentsOfShortTermDeb
 WMT,0000104169,0000104169-26-000055,us-gaap,ProceedsFromSaleOfEquitySecuritiesFvNi
 WMT,0000104169,0000104169-26-000055,us-gaap,ProceedsFromSaleOfPropertyPlantAndEquipment
 WMT,0000104169,0000104169-26-000055,us-gaap,ReclassificationFromAccumulatedOtherComprehensiveIncomeCurrentPeriodNetOfTax
-WMT,0000104169,0000104169-26-000055,us-gaap,RedeemableNoncontrollingInterestEquityCarryingAmount
 WMT,0000104169,0000104169-26-000055,us-gaap,RevenuesAbstract
 WMT,0000104169,0000104169-26-000055,us-gaap,StatementOfIncomeAndComprehensiveIncomeAbstract
 WMT,0000104169,0000104169-26-000055,us-gaap,StatementOfStockholdersEquityAbstract
@@ -1102,7 +1099,6 @@ NKE,0000320187,0000320187-26-000088,us-gaap,StockIssuedDuringPeriodValueStockOpt
 NKE,0000320187,0000320187-26-000088,us-gaap,StockRepurchasedAndRetiredDuringPeriodShares
 NKE,0000320187,0000320187-26-000088,us-gaap,StockRepurchasedAndRetiredDuringPeriodValue
 NKE,0000320187,0000320187-26-000088,us-gaap,StockholdersEquityAbstract
-NKE,0000320187,0000320187-26-000088,us-gaap,TemporaryEquityCarryingAmountAttributableToParent
 NKE,0000320187,0000320187-26-000088,us-gaap,WeightedAverageNumberOfSharesOutstandingBasicAbstract
 MCD,0000063908,0000063908-26-000035,mcd,AccruedExpensesAndOtherCurrentLiabilities
 MCD,0000063908,0000063908-26-000035,mcd,CurrentLeaseLiabilityNet
@@ -2151,7 +2147,6 @@ CVCO,0000278166,0001628280-26-037782,us-gaap,StatementOfFinancialPositionAbstrac
 CVCO,0000278166,0001628280-26-037782,us-gaap,StockIssuedDuringPeriodSharesNewIssues
 CVCO,0000278166,0001628280-26-037782,us-gaap,StockholdersEquityAbstract
 CVCO,0000278166,0001628280-26-037782,us-gaap,SupplementalCashFlowInformationAbstract
-CVCO,0000278166,0001628280-26-037782,us-gaap,TemporaryEquityCarryingAmountAttributableToParent
 CVCO,0000278166,0001628280-26-037782,us-gaap,TemporaryEquityIssuePeriodIncreaseOrDecrease
 CVCO,0000278166,0001628280-26-037782,us-gaap,TemporaryEquityNetIncome
 CVCO,0000278166,0001628280-26-037782,us-gaap,TreasuryStockCommonShares
@@ -2536,7 +2531,6 @@ ALRM,0001459200,0001459200-26-000005,us-gaap,ProceedsFromIssuanceOfUnsecuredDebt
 ALRM,0001459200,0001459200-26-000005,us-gaap,ProceedsFromSaleOfEquitySecuritiesFvNi
 ALRM,0001459200,0001459200-26-000005,us-gaap,ProvisionForDoubtfulAccounts
 ALRM,0001459200,0001459200-26-000005,us-gaap,ProvisionForLoanLossesExpensed
-ALRM,0001459200,0001459200-26-000005,us-gaap,RedeemableNoncontrollingInterestEquityCarryingAmount
 ALRM,0001459200,0001459200-26-000005,us-gaap,RestrictedCash
 ALRM,0001459200,0001459200-26-000005,us-gaap,RevenuesAbstract
 ALRM,0001459200,0001459200-26-000005,us-gaap,SeniorLongTermNotes
@@ -3029,7 +3023,6 @@ KHC,0001637459,0001637459-26-000009,us-gaap,ProceedsFromIssuanceOfLongTermDebtAn
 KHC,0001637459,0001637459-26-000009,us-gaap,ProceedsFromPaymentsForOtherFinancingActivities
 KHC,0001637459,0001637459-26-000009,us-gaap,ProceedsFromSaleAndMaturityOfMarketableSecurities
 KHC,0001637459,0001637459-26-000009,us-gaap,ReclassificationFromAociCurrentPeriodNetOfTaxAttributableToParent
-KHC,0001637459,0001637459-26-000009,us-gaap,RedeemableNoncontrollingInterestEquityCarryingAmount
 KHC,0001637459,0001637459-26-000009,us-gaap,RepaymentsOfCommercialPaper
 KHC,0001637459,0001637459-26-000009,us-gaap,StatementOfFinancialPositionAbstract
 KHC,0001637459,0001637459-26-000009,us-gaap,StatementOfIncomeAndComprehensiveIncomeAbstract
@@ -3726,7 +3719,6 @@ BBBY,0000886158,0000886158-23-000059,us-gaap,StockIssuedDuringPeriodValueRestric
 BBBY,0000886158,0000886158-23-000059,us-gaap,StockIssuedDuringPeriodValueShareBasedCompensation
 BBBY,0000886158,0000886158-23-000059,us-gaap,StockholdersEquityAbstract
 BBBY,0000886158,0000886158-23-000059,us-gaap,TemporaryEquityAbstract
-BBBY,0000886158,0000886158-23-000059,us-gaap,TemporaryEquityCarryingAmountAttributableToParent
 BBBY,0000886158,0000886158-23-000059,us-gaap,TemporaryEquityParOrStatedValuePerShare
 BBBY,0000886158,0000886158-23-000059,us-gaap,TemporaryEquitySharesAuthorized
 BBBY,0000886158,0000886158-23-000059,us-gaap,TemporaryEquitySharesIssued

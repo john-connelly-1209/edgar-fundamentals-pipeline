@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`); its decisions were answered in D21-D23. Stage 7 is PASS on the real store (tag `stage-07`, report `reports/stage_07.md`, exception-rate baseline 30.2%; its decisions await the human). **The next stage is Stage 8.** The code for Stage 8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`); its decisions were answered in D21-D23. Stage 7 is PASS on the real store (tag `stage-07`, report `reports/stage_07.md`); decisions D24-D26 are applied, and the exception-rate baseline is 28.2%. One new question (269 open exceptions that now pass) is in the report. **The next stage is Stage 8.** The code for Stage 8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -113,6 +113,9 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D21 | Stage 6 | Derived versions that mix a recast input with an unrecast one (e.g. GVA FY2020 Q4 v2) | Keep the point-in-time computation. Add a `mixed_basis` flag (one input restated after another was filed); Stage 7 and the exports warn on it. |
 | D22 | Stage 6 | XOM derivation across the CIK change (successor has no 10-K yet, so 0 `facts_periods` rows) | Build entity-level derivation before Stage 13: derive over `entity_ciks()` (D15), keeping per-CIK provenance on every input. |
 | D23 | Stage 6 | Q4 check near misses from filer rounding (PG: 21,204 derived vs 21,203 released) | Keep the Q4 check strict (exact at the presented scale). Gaps of ±1 presented unit are expected rounding, not errors. |
+| D24 | Stage 7 | Mezzanine (temporary) equity is missing from the template (105 of 207 `bs_balance` failures) | Added `BS.temporary_equity` (Stage 5 config). It is included in `bs_balance` and the L&E subtotal, counted exactly once (as a separate line or already inside the filer's totals, e.g. GE/CVX). Stages 5-7 rerun. |
+| D25 | Stage 7 | Official exception-rate baseline for Stages 9-10 | The Stage 7 all-period exception rate: **28.2%** after D24 (30.2% before D24). Per-check pass rates are secondary baselines. |
+| D26 | Stage 7 | CAT/DE financial-services subsidiaries fail structurally | Keep them in Tier 1 (D3). Their failures are the expected `needs_review` load in Stage 10; no industry templates before Gate C. |
 
 #### Handoff (2026-11-20): how to pick up from here
 

@@ -177,6 +177,11 @@ mappings:
     - OtherLiabilitiesNoncurrent
   BS.total_liabilities:
     - Liabilities
+  BS.temporary_equity:
+    # the total first; the others are its components (README D18 applies)
+    - TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests
+    - TemporaryEquityCarryingAmountAttributableToParent
+    - RedeemableNoncontrollingInterestEquityCarryingAmount
   BS.preferred_stock:
     - PreferredStockValue
   BS.common_stock_apic:

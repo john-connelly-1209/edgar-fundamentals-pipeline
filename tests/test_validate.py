@@ -135,3 +135,26 @@ def test_mixed_basis_operand_is_recorded(val):
     r = results(val, d, inst, prev, q)
     assert r["quarterly_sum:IS.revenue"]["mixed_basis_operand"] is True
     assert r["gross_profit"]["mixed_basis_operand"] is False
+
+
+def test_temporary_equity_is_part_of_the_balance(val):
+    # README D24: assets = liabilities + mezzanine + equity; an absent line means none
+    d, inst, prev, q = good()
+    inst["BS.total_assets"] = v(2030)
+    inst["BS.total_liabilities_and_equity"] = v(2030)
+    inst["BS.temporary_equity"] = v(30)
+    r = results(val, d, inst, prev, q)
+    assert r["bs_balance"]["pass"] and r["subtotal:BS.total_liabilities_and_equity"]["pass"]
+    del inst["BS.temporary_equity"]
+    r = results(val, d, inst, prev, q)
+    assert not r["bs_balance"]["pass"]
+    assert not r["subtotal:BS.total_liabilities_and_equity"]["pass"]
+
+
+def test_temporary_equity_already_inside_the_totals_is_counted_once(val):
+    # GE / CVX: total liabilities (or equity) as tagged already include the mezzanine amount
+    d, inst, prev, q = good()
+    inst["BS.temporary_equity"] = v(30)
+    r = results(val, d, inst, prev, q)
+    for check in ("bs_balance", "subtotal:BS.total_liabilities_and_equity"):
+        assert r[check]["pass"] and "already within" in r[check]["note"]
