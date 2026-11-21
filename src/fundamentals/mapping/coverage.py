@@ -26,8 +26,10 @@ FISCAL_YEARS = """
           and period_end - period_start between 350 and 380
         group by all
     ), latest as (
+        -- period_start desc breaks ties deterministically (e.g. CAT FY2010 tags both
+        -- 2009-12-31..2010-12-31 and 2010-01-01..2010-12-31 with equal counts)
         select *, row_number() over (partition by cik, accession
-                                     order by period_end desc, n desc) k
+                                     order by period_end desc, n desc, period_start desc) k
         from d
     )
     select distinct cik, period_start, period_end from latest where k = 1
