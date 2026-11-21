@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, late):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store. Stage 4 is PASS on the real store, including the D7 XOM successor link; see `reports/stage_04.md`. Per D14 it is committed without waiting for approval. Code for Stages 5-8 was written and tested offline but is **not yet validated on the real store or committed**. Long runs have been stopped by Claude Code when system memory runs low.
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. **The next stage is Stage 5.** Its code, and the code for Stages 6-8, is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -104,8 +104,51 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D12 | Stage 3 | Odd filer periods (ORCL 1900→2199, MRK/COP comparatives back to 1995–1998) | Store them exactly as filed. Stage 6 ignores periods that don't look like a fiscal period. |
 | D13 | Human, 2026-11-20 | D8 and D10 overlap: should the Stage 3 rework capture only extension tags, or dimensional facts as well? | **Both, in one pass.** The Stage 3 rework builds the filing-level XBRL parser now and ingests extension tags **and** dimensional (segment / per-class) facts into `facts_raw` with `source = filing_xbrl`. This replaces the deferral in D10 and should close D9. |
 | D14 | Human, 2026-11-20 | Work session while the human is away from the computer | "Go for as long as you can, make sure you write the report after each phase is completed." This is approval to continue past the per-stage STOP. Each stage still gets its full validation, its own `reports/stage_XX.md`, and its own commit and tag. Work stops at the first stage that needs human input or resources not yet available: Stage 8 ground-truth transcription (human only) and Stage 9 (needs `ANTHROPIC_API_KEY`). |
+| D15 | Stage 4 | Predecessor/successor approach for XOM | **Approved.** Successor CIK 0002115436 is linked in `config/cik_links.csv` (evidence: 8-K12B 0001193125-26-291990, a Rule 12g-3 successor registrant after a New Jersey-to-Texas redomiciliation merger effective 2026-07-01). It is ingested as a linked CIK, not a Tier 1 member; entity queries use `PointInTime.as_of_entity(entity_ciks(cik, load_links()), D)`. XOM remains one Tier 1 member. (Corrects D7: it was a redomiciliation, and XOM data under 0000034088 runs through Q2 2026.) |
+| D16 | Stage 4 | GVA FY2020 revenue changes in the 2022 10-K and changes back in 2023 | **OK to leave for Stage 7** identity/exception review. Store it as filed. |
+| D17 | Stage 3 | 85 companyfacts-vs-filing conflicts on rates and par values (e.g. 0.038 vs 0.03803; none in USD) | **Keep the companyfacts value** (already stored; append-only). The filing's value is not stored for these fact_ids. |
 
-**Next work (in order):** (1) optional: rerun `python -m fundamentals.store` to get all Stage 4 checks from one run (run 2 was stopped for low memory after steps 1-3); (2) Stages 5-7: `python -m fundamentals.mapping`, `python -m fundamentals.derive`, `python -m fundamentals.validate`; write each report and commit each stage; (3) Stage 8 harness is built and waits for human ground truth; Stage 9 needs `ANTHROPIC_API_KEY`.
+#### Handoff (2026-11-20): how to pick up from here
+
+**Working rules in force:** D14 still applies. Run each stage on the real store, write `reports/stage_XX.md` (sections as in Section 1), then commit `stage XX: <summary>` and tag `stage-XX`. Continue to the next stage without waiting, unless a stage needs human input. Never commit `myenv.env` or `.env`; `*.env` is gitignored, and the SEC contact email lives there.
+
+**Environment:**
+- Use the venv: `.venv/Scripts/python.exe` (Python 3.11) and `.venv/Scripts/ruff.exe`; uv is at `C:\Users\jconn\.local\bin\uv.exe`.
+- Settings load automatically from `.env` or `myenv.env` (`SEC_USER_AGENT`, `DATA_DIR=data`).
+- Offline tests: `.venv/Scripts/python.exe -m pytest -q -m "not live"` (the full suite, `pytest -q`, gave 176 passed on 2026-11-20, including the uncommitted Stage 5-8 tests).
+- DuckDB 2.0 notes:
+  - Use `con.sql(...).fetchall()` or `.to_arrow_table()`. `execute().fetchone()` can leave unfinished results.
+  - Fetching TIMESTAMPTZ into Python needs pytz, which isn't installed, so go through Arrow.
+- `tzdata` is required on Windows (now in `pyproject.toml`).
+
+**Memory:** Claude Code has twice stopped long background runs because the computer was low on memory (about 2.6 GB free of 15.6 GB). To prevent that, start Claude Code with `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` set, or close other programs (VS Code windows, Chrome). If a run is stopped anyway:
+- do not restart it automatically; tell the human;
+- check the store for partial writes: no `*.tmp` under `data/tables/facts_raw`, and `FactStore("data").verify()` returns `[]`.
+
+**Real store now:** `data/tables/facts_raw` has 3,511,085 rows: 51 Tier 1 CIKs plus XOM successor 0002115436, from companyfacts and filing XBRL. `_ledger.jsonl` covers all 279 part files. Stages 1-4 (`fundamentals.store`) are committed. Rerunning `python -m fundamentals.store` is safe and idempotent; it re-checks Stage 4 in one run. Run 2 was stopped after its first three steps, so that rerun is optional.
+
+**Uncommitted code, ready to run (in order):**
+
+| Stage | Run | Writes | What it checks | Offline trial (companyfacts-only scratch copy, before the Stage 3 rework) |
+|---|---|---|---|---|
+| 5 | `python -m fundamentals.mapping` | `data/tables/facts_canonical`, `mapping_conflicts`, `tag_mappings`; coverage CSVs in `reports/` | Coverage of the 30 required lines per company; conflicts flagged; an independent check for silent conflicts; face-statement tags that aren't mapped (from each company's latest 10-K R pages: **SEC calls**) | Median required-line coverage 92.7% (all fiscal years), 93.3% (last 3 years); 17,717 flagged conflicts |
+| 6 | `python -m fundamentals.derive` | `data/tables/facts_periods` (derived quarters and TTM, point-in-time versioned); `reports/stage_06_sum_check.csv`, `stage_06_q4_checks.csv` | YTD chain (Q2 = H1−Q1, Q3 = 9M−H1, Q4 = FY−9M) sums exactly to FY; recompute matches; TTM; no derived `filed_at` earlier than its inputs; Q4 vs. 8-K item 2.02 press releases for 10 cases (**SEC calls**) | 0 chain failures out of 19,216; 0 arithmetic mismatches; 0 derived values earlier than their inputs |
+| 7 | `python -m fundamentals.validate` | `validation_results` and `exceptions` tables (existing exception statuses preserved); `reports/stage_07_pass_rates.csv`, `stage_07_companies.csv` | Balance sheet balances, net income IS vs. CF, cash rollforward, cash CF vs. BS, quarterly sums, subtotals of `complete` parents, gross profit | Exception rate 30.4%; most look like real data issues (mezzanine equity, recasts) or mapping gaps (e.g. MSFT FX line) |
+| 8 | `python -m fundamentals.validate.ground_truth template TICKER`, then `... eval` | blank transcription CSV / accuracy report | Accuracy, coverage, precision against human-transcribed values (tolerance: half a presented unit) | Harness tested on synthetic data only. **Values must be transcribed by the human; Claude Code must not fill them.** |
+
+Files: `config/canonical_template.yaml` (87 lines, 30 required, `complete: true` on four parent lines), `config/standard_mappings.yaml` (154 ordered candidate tags), `src/fundamentals/mapping/*`, `src/fundamentals/derive/*`, `src/fundamentals/validate/*`, and tests `test_mapping.py`, `test_derive.py`, `test_validate.py`, `test_ground_truth.py`. Each stage commits only its own files.
+
+**To-dos at commit time:**
+- Stage 5: add `"pyyaml>=6.0"` to `pyproject.toml` dependencies; it is installed in the venv already. `pyproject.toml` already has the `tests/test_mapping.py` E501 ignore.
+- Stage 5's first real run will now see filing-XBRL rows too. The mapping uses non-dimensional facts only, with unit matching, so expect coverage at or above the trial figures, and new conflicts where companyfacts and filing rows share a key.
+- Stage 7: report the template's `complete` field, which the validator uses for subtotals, under "Changes to earlier stages" (Stage 5 output).
+- Stage 9 is blocked: no `ANTHROPIC_API_KEY`, and the `anthropic` package is not installed.
+
+**Open items carried forward:**
+- D4: equity/debt flag for `ticker_history`.
+- D16: GVA FY2020 revenue, for Stage 7 review.
+- An MSFT FX tag is unmapped, a Stage 9 gap.
+- The 887 XOM fact keys reported under both CIKs resolve to the latest filing in `as_of_entity`. Stage 6 and 7 work per CIK; entity-level derivation for XOM across the CIK change is not built yet. Decide in Stage 6 whether it is needed.
 
 ---
 

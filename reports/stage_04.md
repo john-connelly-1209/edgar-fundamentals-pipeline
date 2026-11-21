@@ -96,3 +96,8 @@ In each pick, v1 (the original) is still returned by `history()` and by `as_of` 
 
 ## Proposed next step
 Stage 5: `python -m fundamentals.mapping` (the canonical template and deterministic tag mapping; config files are written, and offline trials gave a median 92.7% coverage of required lines). Optionally first rerun `python -m fundamentals.store` to get all Stage 4 checks from one run.
+
+## Human decisions (2026-11-20)
+1. D7 approach: **approved** (README D15).
+2. GVA FY2020 revenue: **OK to leave for Stage 7** (README D16).
+3. The 85 rate/par-value conflicts: **keep the companyfacts value** (README D17).

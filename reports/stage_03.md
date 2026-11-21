@@ -283,3 +283,6 @@ rows before 3,509,466 after 3,509,466
 ```
 
 Stage 3 is complete on the real store.
+
+## Human decision (2026-11-20)
+The 85 rate/par-value conflicts: **keep the companyfacts value** (README D17).
