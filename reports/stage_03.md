@@ -1,7 +1,7 @@
 # Stage 03 Report — Raw fact ingestion
 
 ## Status
-PASS, with one confirmation pending (rework per README D8/D13, 2026-11-20). Extension tags and dimensional facts from every periodic filing's own XBRL instance are now in `facts_raw` (`source = filing_xbrl`) for 51/51 companies. **Pending:** Claude Code stopped the real-store run during its second (idempotency) pass because the computer ran low on memory. Its first pass had already finished, and the store is identical to the validated dry run. Rerun `python -m fundamentals.ingest` to confirm 0 new rows on the real store. See "Rework (2026-11-20)" below.
+PASS (rework per README D8/D13, 2026-11-20; idempotency confirmed on the real store 2026-11-20). Extension tags and dimensional facts from every periodic filing's own XBRL instance are now in `facts_raw` (`source = filing_xbrl`) for 51/51 companies. See "Rework (2026-11-20)" and "Idempotency confirmation" below.
 
 ## What was built
 - `src/fundamentals/store/schemas.py`: the `FACTS_RAW` schema, with every column in README §4 plus:
@@ -269,3 +269,17 @@ dei      | EntityCommonStockSharesOutstanding (GOOGL)     | shares | (cover)    
 
 ### Proposed next step
 Confirm idempotency on the real store by running `python -m fundamentals.ingest` (expect `pass 2 ... 0 rows inserted`) when the computer has free memory. Then Stage 4, `python -m fundamentals.store`.
+
+## Idempotency confirmation (2026-11-20)
+The real-store run's second pass had been stopped for low memory. One further pass of both
+sources over the real store (a single pass instead of the runner's two, to keep memory use down;
+the first pass had already completed):
+
+```
+companyfacts: 0 inserted of 1,260,446 source facts
+filing XBRL: 0 inserted of 3,482,079 parsed facts in 3,191/3,191 filings
+failed: []
+rows before 3,509,466 after 3,509,466
+```
+
+Stage 3 is complete on the real store.

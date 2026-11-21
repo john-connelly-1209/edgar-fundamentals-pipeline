@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, late):** Stages 0-2 approved. The Stage 3 rework (D8/D13) and the Stage 2 builder fix (D6) are done and committed. Extension and dimensional facts are in `facts_raw` for 51/51 companies; see `reports/stage_03.md`. One confirmation is pending: the real-store idempotency pass was stopped by Claude Code for low system memory. Rerun `python -m fundamentals.ingest` and expect 0 new rows. Code for Stages 4-8 was written and tested offline in the same session (D14) but is **not yet validated on the real store or committed**; nothing from them has been run against `data/` except the Stage 3 ingest.
+**Current position (2026-11-20, late):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store. Stage 4 is PASS on the real store, including the D7 XOM successor link; see `reports/stage_04.md`. Per D14 it is committed without waiting for approval. Code for Stages 5-8 was written and tested offline but is **not yet validated on the real store or committed**. Long runs have been stopped by Claude Code when system memory runs low.
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -105,7 +105,7 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D13 | Human, 2026-11-20 | D8 and D10 overlap: should the Stage 3 rework capture only extension tags, or dimensional facts as well? | **Both, in one pass.** The Stage 3 rework builds the filing-level XBRL parser now and ingests extension tags **and** dimensional (segment / per-class) facts into `facts_raw` with `source = filing_xbrl`. This replaces the deferral in D10 and should close D9. |
 | D14 | Human, 2026-11-20 | Work session while the human is away from the computer | "Go for as long as you can, make sure you write the report after each phase is completed." This is approval to continue past the per-stage STOP. Each stage still gets its full validation, its own `reports/stage_XX.md`, and its own commit and tag. Work stops at the first stage that needs human input or resources not yet available: Stage 8 ground-truth transcription (human only) and Stage 9 (needs `ANTHROPIC_API_KEY`). |
 
-**Next work (in order):** (1) rerun `python -m fundamentals.ingest` to confirm Stage 3 idempotency on the real store; (2) Stage 4: `python -m fundamentals.store` (also seals the part-file ledger), then the D7 XOM successor link; (3) Stages 5-7: `python -m fundamentals.mapping`, `python -m fundamentals.derive`, `python -m fundamentals.validate`; write each report and commit each stage; (4) Stage 8 harness is built and waits for human ground truth; Stage 9 needs `ANTHROPIC_API_KEY`.
+**Next work (in order):** (1) optional: rerun `python -m fundamentals.store` to get all Stage 4 checks from one run (run 2 was stopped for low memory after steps 1-3); (2) Stages 5-7: `python -m fundamentals.mapping`, `python -m fundamentals.derive`, `python -m fundamentals.validate`; write each report and commit each stage; (3) Stage 8 harness is built and waits for human ground truth; Stage 9 needs `ANTHROPIC_API_KEY`.
 
 ---
 
