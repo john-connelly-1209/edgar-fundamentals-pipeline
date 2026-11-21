@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`); its decisions were answered in D21-D23. Stage 7 is PASS on the real store (tag `stage-07`, report `reports/stage_07.md`); decisions D24-D26 are applied, and the exception-rate baseline is 28.2%. One new question (269 open exceptions that now pass) is in the report. **The next stage is Stage 8.** The code for Stage 8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`); its decisions were answered in D21-D23. Stage 7 is PASS on the real store (tag `stage-07`, report `reports/stage_07.md`); decisions D24-D26 are applied, and the exception-rate baseline is 28.2%. Its last question was answered in D27. Stage 8's harness is built and tested (report `reports/stage_08.md`, status PARTIAL). 18 blank sheets in `ground_truth/` are **waiting for the human to transcribe them**; Claude Code must not fill values. After that: run `eval`, record the baseline, then Stage 9 (needs `ANTHROPIC_API_KEY`). **The next stage is Stage 8.** The code for Stage 8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -116,6 +116,7 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D24 | Stage 7 | Mezzanine (temporary) equity is missing from the template (105 of 207 `bs_balance` failures) | Added `BS.temporary_equity` (Stage 5 config). It is included in `bs_balance` and the L&E subtotal, counted exactly once (as a separate line or already inside the filer's totals, e.g. GE/CVX). Stages 5-7 rerun. |
 | D25 | Stage 7 | Official exception-rate baseline for Stages 9-10 | The Stage 7 all-period exception rate: **28.2%** after D24 (30.2% before D24). Per-check pass rates are secondary baselines. |
 | D26 | Stage 7 | CAT/DE financial-services subsidiaries fail structurally | Keep them in Tier 1 (D3). Their failures are the expected `needs_review` load in Stage 10; no industry templates before Gate C. |
+| D27 | Stage 7 | 269 open exceptions whose check passes in a later validation run | In Stage 10, before the resolver runs, mark them `auto_resolved` (evidence: "check passes in validation run <run_id>", `resolver = rule`). Never delete them. |
 
 #### Handoff (2026-11-20): how to pick up from here
 
@@ -154,6 +155,8 @@ Files: `config/canonical_template.yaml` (87 lines, 30 required, `complete: true`
 - Stage 9 is blocked: no `ANTHROPIC_API_KEY`, and the `anthropic` package is not installed.
 
 **Open items carried forward:**
+- D27: auto-resolve open exceptions whose check now passes (Stage 10).
+- Stage 8: ground-truth transcription (human), then the baseline from `eval`.
 - D21: `mixed_basis` flag on derived versions (Stage 7 / exports warn on it).
 - D22: entity-level derivation for XOM, before Stage 13.
 - D4: equity/debt flag for `ticker_history`.

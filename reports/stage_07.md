@@ -169,3 +169,6 @@ cik         period_end   expected (assets)  actual (L + E)    diff
 
 ## Proposed next step
 Stage 8: the ground-truth evaluation harness (code is written). Run its synthetic-data validation and generate blank transcription templates for the 15–20 companies you choose. **You must transcribe the values; Claude Code must not fill them.** Then STOP and wait for approval.
+
+## Human decision (2026-11-20, follow-up)
+- Open exceptions whose check now passes: **approved**. Stage 10 marks them `auto_resolved` with evidence, and never deletes them (README D27).
