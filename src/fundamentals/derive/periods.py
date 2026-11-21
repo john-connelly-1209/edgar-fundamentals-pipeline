@@ -2,7 +2,8 @@
 
 Fiscal years come from 10-K/10-KT filings (see `mapping.coverage.FISCAL_YEARS`).
 Within a fiscal year [S, E], reported duration periods are classified by length
-(52/53-week years give 84-98-day quarters):
+(52/53-week years give 84-98-day quarters; 12-12-12-16-week years give a
+168-day H1 and a 252-day 9M):
 
     3M from S  -> Q1 (direct)          6M from S -> H1 (YTD)
     9M from S  -> 9M (YTD)             S..E      -> FY (direct)
@@ -47,9 +48,12 @@ from fundamentals.mapping.coverage import FISCAL_YEARS
 from fundamentals.mapping.standard import Line
 from fundamentals.store.tables import connect, table_path
 
+# Day ranges (inclusive). 12-12-12-16-week years (COST) have a 168-day H1 and a
+# 252-day 9M, so H1 and 9M start at 24 and 35 weeks. The ranges never overlap, and
+# stub/transition periods seen in Tier 1 (137, 153, 206, 220, 224 days) stay out.
 Q = (80, 100)
-H1 = (170, 195)
-M9 = (260, 285)
+H1 = (160, 195)
+M9 = (245, 285)
 
 PERIODS = pa.schema(
     [
@@ -215,11 +219,41 @@ def derive(data_dir: str | Path, lines: dict[str, Line]) -> dict:
 
     _add_ttm(rows)
     table = pa.Table.from_pylist(rows, schema=PERIODS)
+    table = table.append_column("mixed_basis", _mixed_basis(con, table))
+    stats["mixed_basis"] = sum(table["mixed_basis"].to_pylist())
     path = table_path(data_dir, "facts_periods")
     tmp = path.with_suffix(".parquet.tmp")
     pq.write_table(table, tmp)
     tmp.replace(path)
     return {"rows": table.num_rows, "derived": sum(r["derived"] for r in rows), **stats}
+
+
+def _mixed_basis(con, table: pa.Table) -> pa.Array:
+    """README D21: a derived version is `mixed_basis` when one of its inputs is a
+    restated canonical value (version > 1) and another input was filed before that
+    restatement, so the result combines a recast figure with one that was not
+    re-reported after the recast (e.g. GVA FY2020 Q4 v2 = recast FY - original 9M).
+    A later filing that repeats an unchanged comparative does not create a new
+    canonical version, so this is a warning, not proof of an inconsistency."""
+    sel = table.select(["cik", "canonical_line", "derived", "derivation_inputs"])
+    con.register("periods_in", sel.append_column("rid", pa.array(range(len(sel)), pa.int64())))
+    flags = con.sql(
+        """
+        with p as (select * from periods_in),
+        i as (
+            select p.rid, max(k.filed_at) filter (where k.version > 1) restated_at,
+                   min(k.filed_at) earliest
+            from p, unnest(p.derivation_inputs) u(fid)
+            join facts_canonical k on k.fact_id = u.fid and k.cik = p.cik
+                 and k.canonical_line = p.canonical_line
+            where p.derived group by p.rid
+        )
+        select p.rid, coalesce(i.restated_at > i.earliest, false) mixed
+        from p left join i using (rid) order by p.rid
+        """
+    ).to_arrow_table()
+    con.unregister("periods_in")
+    return flags["mixed"]
 
 
 def _as_versions(vs: list[tuple[Version, list[Version]]]) -> list[Version]:

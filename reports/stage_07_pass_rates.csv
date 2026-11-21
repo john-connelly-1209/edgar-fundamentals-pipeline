@@ -1,0 +1,8 @@
+check,evaluated,failed,pass_rate,failed_mixed_filings,failed_mixed_basis
+bs_balance,3028,207,93.16,77,0
+cash_cf_bs,2830,3,99.89,3,0
+cash_rollforward,3414,279,91.83,272,46
+gross_profit,1962,207,89.45,180,80
+net_income_is_cf,3759,92,97.55,81,84
+quarterly_sum,19752,7,99.96,7,3
+subtotal,7138,866,87.87,276,87

@@ -116,6 +116,20 @@ def test_restated_fy_creates_new_q4_version_at_the_restatement_time(tmp_path):
     ]
 
 
+def test_mixed_basis_flags_restated_input_combined_with_older_input(tmp_path):
+    # README D21: Q4 v2 = restated FY (10-K/A) - original 9M (filed before the restatement)
+    rows_in = year() + [row("Revenues", "530", "KA", FS, FE, form="10-K/A")]
+    _, rows = run(tmp_path, rows_in)
+    q4 = sorted(
+        (r for r in rows if r["canonical_line"] == "IS.revenue" and r["fiscal_period"] == "Q4"),
+        key=lambda r: r["version"],
+    )
+    assert [r["mixed_basis"] for r in q4] == [False, True]
+    assert not any(r["mixed_basis"] for r in rows if not r["derived"])
+    _, clean = run(tmp_path / "clean", year())
+    assert not any(r["mixed_basis"] for r in clean)
+
+
 def test_ttm_uses_four_consecutive_quarters(tmp_path):
     prior = [
         row("Revenues", "90", "Q1", date(2023, 1, 1), date(2023, 3, 31)),
@@ -157,3 +171,24 @@ def test_q4check_finds_ex99_documents_by_type_not_file_name():
         b"&lt;DOCUMENT&gt;\n&lt;TYPE&gt;GRAPHIC\n&lt;SEQUENCE&gt;4\n&lt;FILENAME&gt;logo.jpg\n"
     )
     assert ex99_documents(headers) == ["q4fy26pr.htm", "cfo.htm"]
+
+
+def test_12_12_12_16_week_year_gets_all_quarters(tmp_path):
+    # COST-style fiscal year: 84-day Q1, 168-day H1, 252-day 9M, 364-day FY (16-week Q4)
+    from datetime import timedelta
+
+    fs = date(2023, 3, 6)
+    q1e, h1e, m9e, fe = (fs + timedelta(days=n - 1) for n in (84, 168, 252, 364))
+    rows_in = [
+        row("Revenues", "100", "Q1", fs, q1e),
+        row("Revenues", "200", "Q2", fs, h1e),
+        row("Revenues", "300", "Q3", fs, m9e),
+        row("Revenues", "430", "K", fs, fe, form="10-K"),
+    ]
+    _, rows = run(tmp_path, rows_in)
+    got = {fp: latest(rows, "IS.revenue", fp) for fp in ("Q1", "Q2", "Q3", "Q4", "FY")}
+    assert {fp: [r["value"] for r in v] for fp, v in got.items()} == {
+        "Q1": [Decimal(100)], "Q2": [Decimal(100)], "Q3": [Decimal(100)],
+        "Q4": [Decimal(130)], "FY": [Decimal(430)],
+    }  # fmt: skip
+    assert got["Q4"][0]["period_start"] == m9e + timedelta(days=1)

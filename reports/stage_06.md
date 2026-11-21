@@ -133,3 +133,15 @@ Stage 7: run `python -m fundamentals.validate` (the identity validator) on the r
 1. Mixed-basis derived versions after a recast: **approved**. Keep the point-in-time computation. Add a `mixed_basis` flag (one input restated after another was filed) and have Stage 7 and the exports warn on it (README D21).
 2. XOM entity-level derivation: **approved**. Build it before Stage 13, deriving over `entity_ciks()` with per-CIK provenance on every input (README D22).
 3. PG-style rounding gaps: **approved**. Keep the Q4 check strict (exact at the presented scale). Gaps of ±1 presented unit are expected rounding, not errors (README D23).
+
+## Addendum (2026-11-20, during Stage 7): COST fix and D21 flag
+- **Bug found in Stage 7: COST (12-12-12-16-week fiscal year) had no Q2–Q4 or TTM values.** Its 168-day H1 and 252-day 9M were outside the YTD windows. The windows are now H1 160–195 and 9M 245–285 days (COST is the only Tier 1 company affected). The COST Q4 earnings-release check had been silently skipped; it now runs and matches (95,723).
+- **README D21:** `facts_periods` has a `mixed_basis` column (27,283 of 158,807 derived versions are flagged).
+- **Stage 6 rerun after both changes:**
+  - 304,000 rows, 158,807 derived;
+  - sum check 19,689 company-line-years, 0 failures;
+  - arithmetic 0 of 70,184 differ; TTM 0 of 74,684 differ;
+  - 0 missing inputs and 0 early inputs;
+  - Q4 vs. release 10/11 (COST matched, PG near miss).
+
+  The tables above give the original figures. Details are in `reports/stage_07.md`, under "Changes to earlier stages".
