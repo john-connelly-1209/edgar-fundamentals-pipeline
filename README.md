@@ -117,6 +117,8 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D25 | Stage 7 | Official exception-rate baseline for Stages 9-10 | The Stage 7 all-period exception rate: **28.2%** after D24 (30.2% before D24). Per-check pass rates are secondary baselines. |
 | D26 | Stage 7 | CAT/DE financial-services subsidiaries fail structurally | Keep them in Tier 1 (D3). Their failures are the expected `needs_review` load in Stage 10; no industry templates before Gate C. |
 | D27 | Stage 7 | 269 open exceptions whose check passes in a later validation run | In Stage 10, before the resolver runs, mark them `auto_resolved` (evidence: "check passes in validation run <run_id>", `resolver = rule`). Never delete them. |
+| D28 | Stage 8 | How to start the ground-truth transcription (18 blank sheets, about 1,620 cells, human only) | Transcribe 5 companies first (AAPL, SHAK, KHC, TWTR, CAT), run `python -m fundamentals.validate.ground_truth eval`, and have Claude Code check the format and sign handling (e.g. capex printed as `(1,234)` vs. stored positive) before the other 13 are done. Claude Code must not fill values. |
+| D29 | Stage 8 | Stage 9 prerequisites | Stage 9 needs `ANTHROPIC_API_KEY` in `.env` and the `anthropic` package installed. It starts only after at least part of the ground truth is in, since its before/after comparison needs the Stage 8 baseline. |
 
 #### Handoff (2026-11-20): how to pick up from here
 
@@ -156,7 +158,8 @@ Files: `config/canonical_template.yaml` (87 lines, 30 required, `complete: true`
 
 **Open items carried forward:**
 - D27: auto-resolve open exceptions whose check now passes (Stage 10).
-- Stage 8: ground-truth transcription (human), then the baseline from `eval`.
+- Stage 8: ground-truth transcription (human), starting with 5 companies (D28), then the baseline from `eval`.
+- Stage 9: needs `ANTHROPIC_API_KEY` and the `anthropic` package, and a partial Stage 8 baseline first (D29).
 - D21: `mixed_basis` flag on derived versions (Stage 7 / exports warn on it).
 - D22: entity-level derivation for XOM, before Stage 13.
 - D4: equity/debt flag for `ticker_history`.

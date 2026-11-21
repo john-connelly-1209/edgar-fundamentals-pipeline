@@ -89,3 +89,7 @@ The sheet's line names are the template's (`config/canonical_template.yaml`). Tw
 
 ## Proposed next step
 Pause Stage 8 until ground-truth values are transcribed. Then run `eval` and record the baseline accuracy and coverage here. Then STOP and wait for approval.
+
+## Human decisions (2026-11-20)
+1. Transcription: **approved**. Start with 5 companies (AAPL, SHAK, KHC, TWTR, CAT), run `eval`, and have Claude Code check the format and sign handling before the rest (README D28).
+2. Stage 9: **approved**. It needs `ANTHROPIC_API_KEY` and the `anthropic` package, and starts only after part of the ground truth is in (README D29).
