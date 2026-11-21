@@ -84,7 +84,7 @@ One sentence. Then STOP and wait for approval.
 
 ### Project status and decision log (read this after a crash or a new session)
 
-**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`; its decisions await the human). **The next stage is Stage 7.** The code for Stages 7-8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
+**Current position (2026-11-20, end of session):** Stages 0-2 approved. Stage 3 (with the D8/D13 rework) is PASS, with idempotency confirmed on the real store (commit `f8c0858`, tag `stage-03-rework`). Stage 4 is PASS on the real store, including the XOM successor link (commit `3f3020c`, tag `stage-04`); its open questions were answered in D15-D17. Stage 5 is PASS on the real store (tag `stage-05`, report `reports/stage_05.md`); its decisions were answered in D18-D20. Stage 6 is PASS on the real store (tag `stage-06`, report `reports/stage_06.md`); its decisions were answered in D21-D23. **The next stage is Stage 7.** The code for Stages 7-8 is written and passes offline tests but is **not yet run on the real store or committed** (see "Handoff" below).
 
 These are the human's answers to questions raised in stage reports. They are binding. Do not ask them again.
 
@@ -110,6 +110,9 @@ These are the human's answers to questions raised in stage reports. They are bin
 | D18 | Stage 5 | Filings that report only components of a line (e.g. `LongTermDebtCurrent` + `CommercialPaper`, no `DebtCurrent`) | Stage 5 stays rank-only. Add a "sum of components when the total is absent" rule in Stage 9 or 10: `mapping_source = rule`, component fact_ids in `derivation_inputs`. |
 | D19 | Stage 5 | Low `IS.sga` (66%) and `BS.total_liabilities` (69%) coverage | Don't compute them in Stage 5. Stage 9 LLM mapper, plus a later `rule` mapping (e.g. total liabilities = total L+E − total equity − mezzanine, all inputs from the same filing). |
 | D20 | Stage 5 | `IS.other_nonoperating` ranks `OtherNonoperatingIncomeExpense` above `NonoperatingIncomeExpense` | Keep it as is. |
+| D21 | Stage 6 | Derived versions that mix a recast input with an unrecast one (e.g. GVA FY2020 Q4 v2) | Keep the point-in-time computation. Add a `mixed_basis` flag (one input restated after another was filed); Stage 7 and the exports warn on it. |
+| D22 | Stage 6 | XOM derivation across the CIK change (successor has no 10-K yet, so 0 `facts_periods` rows) | Build entity-level derivation before Stage 13: derive over `entity_ciks()` (D15), keeping per-CIK provenance on every input. |
+| D23 | Stage 6 | Q4 check near misses from filer rounding (PG: 21,204 derived vs 21,203 released) | Keep the Q4 check strict (exact at the presented scale). Gaps of ±1 presented unit are expected rounding, not errors. |
 
 #### Handoff (2026-11-20): how to pick up from here
 
@@ -148,6 +151,8 @@ Files: `config/canonical_template.yaml` (87 lines, 30 required, `complete: true`
 - Stage 9 is blocked: no `ANTHROPIC_API_KEY`, and the `anthropic` package is not installed.
 
 **Open items carried forward:**
+- D21: `mixed_basis` flag on derived versions (Stage 7 / exports warn on it).
+- D22: entity-level derivation for XOM, before Stage 13.
 - D4: equity/debt flag for `ticker_history`.
 - D16: GVA FY2020 revenue, for Stage 7 review.
 - An MSFT FX tag is unmapped, a Stage 9 gap.

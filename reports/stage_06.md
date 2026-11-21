@@ -128,3 +128,8 @@ The derived Q4 FY2025 (102,466) also appears as the prior-year comparative in AA
 
 ## Proposed next step
 Stage 7: run `python -m fundamentals.validate` (the identity validator) on the real store. Then STOP and wait for approval.
+
+## Human decisions (2026-11-20)
+1. Mixed-basis derived versions after a recast: **approved**. Keep the point-in-time computation. Add a `mixed_basis` flag (one input restated after another was filed) and have Stage 7 and the exports warn on it (README D21).
+2. XOM entity-level derivation: **approved**. Build it before Stage 13, deriving over `entity_ciks()` with per-CIK provenance on every input (README D22).
+3. PG-style rounding gaps: **approved**. Keep the Q4 check strict (exact at the presented scale). Gaps of ±1 presented unit are expected rounding, not errors (README D23).
